@@ -1,9 +1,7 @@
 package coinstar.wallet.service
 
-import java.time.Instant
-
 import coinstar.wallet.domain.*
-import coinstar.wallet.persistence.{LedgerRepo, VoucherRepo, WalletRepo}
+import coinstar.wallet.persistence.{inTransaction, LedgerRepo, VoucherRepo, WalletRepo}
 import io.getquill.*
 import io.getquill.jdbczio.Quill
 import zio.*
@@ -62,8 +60,6 @@ final class WalletServiceLive(
     voucherRepo: VoucherRepo
 ) extends WalletService {
 
-  import quill.*
-
   override def listWallets(userId: UserId): IO[DomainError, List[Wallet]] =
     walletRepo.listByUser(userId)
 
@@ -83,10 +79,10 @@ final class WalletServiceLive(
     walletRepo.ping
 
   /**
-    * Voucher redeem = atomic credit of a wallet + voucher status update + ledger tx recording.
+    * Voucher redeem = voucher status update + credit of a wallet + ledger tx recording, in one
+    * transaction: all of it happens or none.
     *
     * In production you likely want:
-    *   - idempotency enforcement on the *API* for this endpoint
     *   - risk checks / AML / velocity limits
     *   - auditing + immutable append-only ledger
     */
@@ -95,43 +91,35 @@ final class WalletServiceLive(
       walletId: WalletId,
       code: String
   ): IO[DomainError, LedgerTxId] =
+    quill.inTransaction {
+      for {
+        now     <- Clock.instant
+        wallet  <- walletRepo.findById(userId, walletId)
+        voucher <- voucherRepo
+                     .find(code)
+                     .someOrFail(DomainError.NotFound("Voucher not found"))
+        _ <- ZIO
+               .fail(DomainError.Validation("Voucher expired"))
+               .when(voucher.expiresAt.isBefore(now))
+        _ <- ZIO
+               .fail(
+                 DomainError.Validation("Voucher asset does not match wallet asset")
+               )
+               .when(voucher.asset != wallet.asset.code)
 
-    for {
-      wallet     <- walletRepo.findById(userId, walletId)
-      voucherOpt <- voucherRepo.find(code)
-      voucher    <- ZIO
-                   .fromOption(voucherOpt)
-                   .mapError(_ => DomainError.NotFound("Voucher not found"))
-      _ <- ZIO
-             .fail(DomainError.Validation("Voucher expired"))
-             .when(voucher.expiresAt.isBefore(Instant.now()))
-      _ <- ZIO
-             .fail(DomainError.Conflict("Voucher already redeemed"))
-             .when(voucher.redeemedAt.isDefined)
-      _ <- ZIO
-             .fail(
-               DomainError.Validation("Voucher asset does not match wallet asset")
+        // Of several requests with the same code, only one gets past this line.
+        _ <- voucherRepo.markRedeemed(code, userId.value, now)
+
+        txId <- ledgerRepo.createTx(userId, kind = "KIOSK_VOUCHER_REDEEM")
+        _    <- ledgerRepo.addEntry(
+               txId,
+               walletId,
+               wallet.asset.code,
+               deltaMinor = voucher.amountMinor
              )
-             .when(voucher.asset != wallet.asset.code)
-
-      txId <- ledgerRepo.createTx(userId, kind = "KIOSK_VOUCHER_REDEEM")
-      _    <- ledgerRepo.addEntry(
-             txId,
-             walletId,
-             wallet.asset.code,
-             deltaMinor = voucher.amountMinor
-           )
-
-      // Wallet optimistic update (bounded retry recommended)
-      newBalance = wallet.balanceMinor + voucher.amountMinor
-      _         <- walletRepo.updateBalance(
-             walletId,
-             expectedVersion = wallet.version,
-             newBalanceMinor = newBalance
-           )
-
-      _ <- voucherRepo.markRedeemed(code, userId.value, Instant.now())
-    } yield txId
+        _ <- walletRepo.credit(walletId, voucher.amountMinor)
+      } yield txId
+    }
 
 }
 

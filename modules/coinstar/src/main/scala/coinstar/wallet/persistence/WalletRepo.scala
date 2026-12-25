@@ -1,9 +1,5 @@
 package coinstar.wallet.persistence
 
-import java.sql.SQLException
-import java.time.Instant
-import java.util.UUID
-
 import coinstar.wallet.domain.{Asset, DomainError, UserId, Wallet, WalletId, given}
 import io.getquill.*
 import io.getquill.jdbczio.Quill
@@ -22,13 +18,9 @@ trait WalletRepo {
   def createIfMissing(userId: UserId, asset: Asset): IO[DomainError, Wallet]
 
   /**
-    * Optimistic concurrency: update must match expected version.
+    * Adds to the balance in one statement, so concurrent credits all count.
     */
-  def updateBalance(
-      walletId: WalletId,
-      expectedVersion: Long,
-      newBalanceMinor: Long
-  ): IO[DomainError, Unit]
+  def credit(walletId: WalletId, amountMinor: Long): IO[DomainError, Unit]
 
   def ping: IO[DomainError, Unit]
 
@@ -51,14 +43,8 @@ object WalletRepo {
   ): ZIO[WalletRepo, DomainError, Wallet] =
     ZIO.serviceWithZIO[WalletRepo](_.createIfMissing(userId, asset))
 
-  def updateBalance(
-      walletId: WalletId,
-      expectedVersion: Long,
-      newBalanceMinor: Long
-  ): ZIO[WalletRepo, DomainError, Unit] =
-    ZIO.serviceWithZIO[WalletRepo](
-      _.updateBalance(walletId, expectedVersion, newBalanceMinor)
-    )
+  def credit(walletId: WalletId, amountMinor: Long): ZIO[WalletRepo, DomainError, Unit] =
+    ZIO.serviceWithZIO[WalletRepo](_.credit(walletId, amountMinor))
 
   def ping: ZIO[WalletRepo, DomainError, Unit] =
     ZIO.serviceWithZIO[WalletRepo](_.ping)
@@ -128,47 +114,36 @@ final class WalletRepoLive(quill: Quill.Postgres[SnakeCase]) extends WalletRepo 
       userId: UserId,
       asset: Asset
   ): IO[DomainError, Wallet] =
-    findByUserAndAsset(userId, asset).flatMap {
-      case Some(w) => ZIO.succeed(w)
-      case None    =>
-        val now = Instant.now()
-        val id  = UUID.randomUUID()
-        val row = WalletRow(
-          id,
-          userId.value,
-          asset.code,
-          balanceMinor = 0L,
-          version = 0L,
-          createdAt = now
-        )
-        run(wallets.insertValue(lift(row)))
-          .mapError { case e: SQLException =>
-            DomainError.External(s"DB insert failed: ${e.getMessage}")
+    // Insert first and look afterwards: of two concurrent calls, one inserts and both find it.
+    for {
+      now <- Clock.instant
+      id  <- Random.nextUUID
+      row  = WalletRow(
+              id,
+              userId.value,
+              asset.code,
+              balanceMinor = 0L,
+              version = 0L,
+              createdAt = now
+            )
+      _ <- run(wallets.insertValue(lift(row)).onConflictIgnore(_.userId, _.asset))
+             .mapError(e => DomainError.External(s"DB insert failed: ${e.getMessage}"))
+      wallet <- findByUserAndAsset(userId, asset)
+                  .someOrFail(DomainError.Internal("Wallet missing after insert"))
+    } yield wallet
 
-          }
-          .zipRight(findById(userId, WalletId(id)))
-    }
-
-  override def updateBalance(
-      walletId: WalletId,
-      expectedVersion: Long,
-      newBalanceMinor: Long
-  ): IO[DomainError, Unit] =
+  override def credit(walletId: WalletId, amountMinor: Long): IO[DomainError, Unit] =
     run(
       wallets
-        .filter(w => w.id == lift(walletId.value) && w.version == lift(expectedVersion))
+        .filter(_.id == lift(walletId.value))
         .update(
-          _.balanceMinor -> lift(newBalanceMinor),
-          _.version      -> (lift(expectedVersion) + 1L)
+          w => w.balanceMinor -> (w.balanceMinor + lift(amountMinor)),
+          w => w.version      -> (w.version + 1L)
         )
     ).mapError(e => DomainError.External(s"DB update failed: ${e.getMessage}"))
       .flatMap { updatedRows =>
-        if updatedRows == 1 then ZIO.unit
-        else
-          ZIO.fail(
-            DomainError
-              .Conflict("Concurrent update detected (wallet version mismatch)")
-          )
+        if (updatedRows == 1) ZIO.unit
+        else ZIO.fail(DomainError.NotFound("Wallet not found"))
       }
 
 }

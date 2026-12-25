@@ -11,20 +11,19 @@ import zio.*
 trait IdempotencyRepo {
 
   def get(userId: UUID, key: String): IO[DomainError, Option[IdempotencyRow]]
-  def put(row: IdempotencyRow): IO[DomainError, Unit]
 
-}
+  /**
+    * Stores the row; false if the key is taken. While another transaction holds the same key, it
+    * waits for that one to end.
+    */
+  def claim(row: IdempotencyRow): IO[DomainError, Boolean]
 
-object IdempotencyRepo {
+  /**
+    * Fills in the response of a claimed key.
+    */
+  def complete(userId: UUID, key: String, responseJson: String): IO[DomainError, Unit]
 
-  def get(
-      userId: UUID,
-      key: String
-  ): ZIO[IdempotencyRepo, DomainError, Option[IdempotencyRow]] =
-    ZIO.serviceWithZIO[IdempotencyRepo](_.get(userId, key))
-
-  def put(row: IdempotencyRow): ZIO[IdempotencyRepo, DomainError, Unit] =
-    ZIO.serviceWithZIO[IdempotencyRepo](_.put(row))
+  def transaction[R, A](work: ZIO[R, DomainError, A]): ZIO[R, DomainError, A]
 
 }
 
@@ -44,10 +43,27 @@ final class IdempotencyRepoLive(quill: Quill.Postgres[SnakeCase]) extends Idempo
       .map(_.headOption)
       .mapError(e => DomainError.External(s"DB error: ${e.getMessage}"))
 
-  override def put(row: IdempotencyRow): IO[DomainError, Unit] =
-    run(table.insertValue(lift(row)))
-      .mapError(e => DomainError.External(s"DB error: ${e.getMessage}"))
-      .unit
+  override def claim(row: IdempotencyRow): IO[DomainError, Boolean] =
+    run(table.insertValue(lift(row)).onConflictIgnore(_.userId, _.idemKey))
+      .mapBoth(e => DomainError.External(s"DB error: ${e.getMessage}"), _ == 1)
+
+  override def complete(
+      userId: UUID,
+      key: String,
+      responseJson: String
+  ): IO[DomainError, Unit] =
+    run(
+      table
+        .filter(r => r.userId == lift(userId) && r.idemKey == lift(key))
+        .update(_.responseJson -> lift(responseJson))
+    ).mapError(e => DomainError.External(s"DB error: ${e.getMessage}"))
+      .flatMap { updated =>
+        if (updated == 1) ZIO.unit
+        else ZIO.fail(DomainError.Internal("Idempotency key missing after claim"))
+      }
+
+  override def transaction[R, A](work: ZIO[R, DomainError, A]): ZIO[R, DomainError, A] =
+    quill.inTransaction(work)
 
 }
 
