@@ -1,10 +1,10 @@
 package migrantbank.service
 
-import java.time.{LocalDate, ZoneId}
 import java.util.UUID
 
+import com.augustnagro.magnum.DbCon
 import migrantbank.db.Db
-import migrantbank.domain.*
+import migrantbank.domain.{*, given}
 import migrantbank.repo.*
 import zio.*
 
@@ -28,16 +28,21 @@ object LoanService {
     ZLayer.fromFunction { (db: Db) =>
       new LoanService {
 
-        private val Percent  = 0.30
         private val CapMinor = 200000L // $2,000 demo cap
 
+        /**
+          * 30% of what the user has sent, up to the cap.
+          */
+        private def eligible(userId: UUID)(using DbCon): Money =
+          // Limited before multiplying, so that a large volume can't overflow.
+          Money(
+            (math.min(TransferRepo.sumOutgoingVolume(userId), CapMinor * 10) * 3 / 10)
+              .min(CapMinor),
+            "USD"
+          )
+
         override def quote(userId: UUID): IO[AppError, Money] =
-          db.query {
-            TransferRepo.sumOutgoingVolume(userId)
-          }.map { vol =>
-            val max = math.min((vol * Percent).toLong, CapMinor)
-            Money(max, "USD")
-          }
+          db.query(eligible(userId))
 
         override def request(
             userId: UUID,
@@ -47,84 +52,49 @@ object LoanService {
           if amount.amountMinor <= 0 then ZIO.fail(AppError.Validation("Amount must be > 0"))
           else
             for {
-              q <- quote(userId)
-              _ <- ZIO
-                     .fail(AppError.Validation("Currency mismatch"))
-                     .when(q.currency != amount.currency)
-              _ <- ZIO
-                     .fail(
-                       AppError.Validation(
-                         s"Amount exceeds eligible max: ${q.amountMinor}"
-                       )
-                     )
-                     .when(amount.amountMinor > q.amountMinor)
-
-              now <- Clock.instant
-              // Pure way to get LocalDate from ZIO Clock
+              now   <- Clock.instant
               today <- Clock.localDateTime.map(_.toLocalDate)
               due    = today.plusDays(30).toString
+              id    <- Random.nextUUID
+              loan  <- db.transaction {
+                        val accounts = AccountRepo.lock(Set(userId), Set(SystemAccounts.LoanFund))
+                        val userAcc  = accounts
+                          .find(_.userId.contains(userId))
+                          .getOrElse(throw AppError.NotFound("Account not found"))
+                        val fundAcc = accounts
+                          .find(_.id == SystemAccounts.LoanFund)
+                          .getOrElse(throw AppError.NotFound("Loan fund account not found"))
 
-              id  <- Random.nextUUID
-              fee  = math.max(1L, (amount.amountMinor * 0.03).toLong)
-              loan = Loan(id, userId, amount, fee, due, LoanStatus.ACTIVE, now)
+                        val max = eligible(userId)
+                        if (max.currency != amount.currency)
+                          throw AppError.Validation("Currency mismatch")
+                        if (amount.amountMinor > max.amountMinor)
+                          throw AppError.Validation(
+                            s"Amount exceeds eligible max: ${max.amountMinor}"
+                          )
 
-              userAcc <- db
-                           .query {
-                             AccountRepo.findByUserForUpdate(userId)
-                           }
-                           .flatMap {
-                             ZIO
-                               .fromOption(_)
-                               .orElseFail(AppError.NotFound("Account not found"))
-                           }
-              fundAcc <- db
-                           .query {
-                             AccountRepo.getByIdForUpdate(SystemAccounts.LoanFund)
-                           }
-                           .flatMap {
-                             ZIO
-                               .fromOption(_)
-                               .orElseFail(
-                                 AppError.NotFound("Loan fund account not found")
-                               )
-                           }
+                        // 3%, at least one minor unit. The cap keeps the product small.
+                        val fee  = math.max(1L, amount.amountMinor * 3 / 100)
+                        val loan =
+                          Loan(id, userId, amount, fee, due, LoanStatus.ACTIVE, now)
 
-              _ <- ZIO
-                     .fail(AppError.Validation("Currency mismatch"))
-                     .when(
-                       userAcc.currency != amount.currency || fundAcc.currency != amount.currency
-                     )
-              _ <- ZIO
-                     .fail(AppError.Validation("Loan fund depleted"))
-                     .when(fundAcc.balanceMinor < amount.amountMinor)
-
-              _ <- db.transaction {
-                     AccountRepo.updateBalance(
-                       fundAcc.id,
-                       fundAcc.balanceMinor - amount.amountMinor
-                     )
-                     AccountRepo.updateBalance(
-                       userAcc.id,
-                       userAcc.balanceMinor + amount.amountMinor
-                     )
-
-                     LoanRepo.insert(loan)
-
-                     LedgerRepo.insert(
-                       fundAcc.id,
-                       userAcc.id,
-                       amount.amountMinor,
-                       amount.currency,
-                       s"Loan disbursement ${loan.id}"
-                     )
-
-                     AuditRepo.append(
-                       "loan_issued",
-                       Some(userId),
-                       correlationId,
-                       s"principal=${amount.amountMinor} fee=$fee due=$due"
-                     )
-                   }
+                        LoanRepo.insert(loan)
+                        LedgerRepo.move(
+                          fundAcc,
+                          userAcc,
+                          amount,
+                          LedgerEntryType.LOAN,
+                          loanId = Some(loan.id),
+                          insufficient = "Loan fund depleted"
+                        )
+                        AuditRepo.append(
+                          "loan_issued",
+                          Some(userId),
+                          correlationId,
+                          s"principal=${amount.amountMinor} fee=$fee due=$due"
+                        )
+                        loan
+                      }
             } yield loan
 
         override def list(userId: UUID): IO[AppError, List[Loan]] =

@@ -40,7 +40,8 @@ object AdminService {
       riskFlaggedTransfers: Long,
       openTickets: Long
   ) derives JsonEncoder,
-        JsonDecoder
+        JsonDecoder,
+        DbCodec
 
   val live: ZLayer[Db, Nothing, AdminService] =
     ZLayer.fromFunction { (db: Db) =>
@@ -98,25 +99,15 @@ object AdminService {
 
         override def analytics(): IO[AppError, Analytics] =
           db.query {
-            val users     = sql"SELECT COUNT(*) FROM users".query[Long].run().head
-            val transfers =
-              sql"SELECT COUNT(*) FROM transfers".query[Long].run().head
-            val vol = sql"SELECT COALESCE(SUM(amount_minor),0) FROM transfers"
-              .query[Long]
+            sql"""SELECT (SELECT count(*) FROM users),
+                         count(*),
+                         COALESCE(sum(amount_minor), 0)::bigint,
+                         count(*) FILTER (WHERE risk_flag),
+                         (SELECT count(*) FROM support_tickets WHERE status <> 'CLOSED')
+                  FROM transfers"""
+              .query[Analytics]
               .run()
               .head
-            val flagged =
-              sql"SELECT COUNT(*) FROM transfers WHERE risk_flag = TRUE"
-                .query[Long]
-                .run()
-                .head
-            val openTickets =
-              sql"SELECT COUNT(*) FROM support_tickets WHERE status IN ('OPEN','IN_PROGRESS')"
-                .query[Long]
-                .run()
-                .head
-
-            Analytics(users, transfers, vol, flagged, openTickets)
           }
 
         override def audit(limit: Int): IO[AppError, List[AuditEvent]] =

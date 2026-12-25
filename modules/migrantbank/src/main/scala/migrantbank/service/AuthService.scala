@@ -35,6 +35,10 @@ trait AuthService {
 
 object AuthService {
 
+  // The same answer for an unknown user, so that it doesn't show which users exist.
+  private val InvalidRefreshToken: AppError =
+    AppError.Unauthorized("Invalid refresh token")
+
   val live: ZLayer[
     Db & AppConfig & PasswordHasher & JwtService & RateLimiter,
     Nothing,
@@ -102,24 +106,16 @@ object AuthService {
               correlationId: String
           ): IO[AppError, AuthTokens] =
             for {
-              now          <- Clock.instant
-              tokenHash     = TokenHash.sha256Hex(refreshToken)
-              maybeTokenId <- db.query {
-                                RefreshTokenRepo.findValid(userId, tokenHash, now)
-                              }
-              tokenId <- ZIO
-                           .fromOption(maybeTokenId)
-                           .orElseFail(AppError.Unauthorized("Invalid refresh token"))
-              user <- db.query(UserRepo.findById(userId)).flatMap {
-                        case Some(u) => ZIO.succeed(u)
-                        case None    =>
-                          ZIO.fail(AppError.NotFound(s"User $userId not found"))
-                      }
+              now  <- Clock.instant
+              user <- db
+                        .query(UserRepo.findById(userId))
+                        .someOrFail(InvalidRefreshToken)
               access     <- jwt.issueAccess(userId, user.role)
               newRefresh <- jwt.issueRefresh()
               newTokenId <- Random.nextUUID
               _          <- db.transaction {
-                     RefreshTokenRepo.revoke(tokenId)
+                     if (!RefreshTokenRepo.consume(userId, TokenHash.sha256Hex(refreshToken), now))
+                       throw InvalidRefreshToken
                      RefreshTokenRepo.insert(
                        newTokenId,
                        userId,
@@ -141,24 +137,10 @@ object AuthService {
               correlationId: String
           ): IO[AppError, Unit] =
             for {
-              now          <- Clock.instant
-              tokenHash     = TokenHash.sha256Hex(refreshToken)
-              maybeTokenId <- db.query {
-                                RefreshTokenRepo.findValid(userId, tokenHash, now)
-                              }
-              _ <- maybeTokenId match {
-                     case Some(id) =>
-                       db.transaction {
-                         RefreshTokenRepo.revoke(id)
-                         AuditRepo.append(
-                           "auth_logout",
-                           Some(userId),
-                           correlationId,
-                           "logout"
-                         )
-                       }
-                     case None =>
-                       ZIO.unit
+              now <- Clock.instant
+              _   <- db.transaction {
+                     if (RefreshTokenRepo.consume(userId, TokenHash.sha256Hex(refreshToken), now))
+                       AuditRepo.append("auth_logout", Some(userId), correlationId, "logout")
                    }
             } yield ()
         }

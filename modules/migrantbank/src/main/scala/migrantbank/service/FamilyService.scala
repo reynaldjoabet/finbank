@@ -39,16 +39,20 @@ object FamilyService {
         ): IO[AppError, FamilyGroup] =
           if members.isEmpty then ZIO.fail(AppError.Validation("At least 1 member required"))
           else
-            db.transaction {
-              val group = FamilyRepo.create(owner, members)
-              AuditRepo.append(
-                "family_group_created",
-                Some(owner),
-                correlationId,
-                s"members=${members.size}"
-              )
-              group
-            }
+            for {
+              id   <- Random.nextUUID
+              now  <- Clock.instant
+              group = FamilyGroup(id, owner, members, now)
+              _    <- db.transaction {
+                     FamilyRepo.create(group)
+                     AuditRepo.append(
+                       "family_group_created",
+                       Some(owner),
+                       correlationId,
+                       s"members=${members.size}"
+                     )
+                   }
+            } yield group
 
         override def list(owner: UUID): IO[AppError, List[FamilyGroup]] =
           db.query {
@@ -75,6 +79,10 @@ object FamilyService {
                      .fail(AppError.Forbidden("Only owner can distribute"))
                      .when(group.ownerUserId != owner)
 
+              _ <- ZIO
+                     .fail(AppError.Validation("Cannot transfer to self"))
+                     .when(payouts.contains(owner))
+
               // Validation logic
               _ <- ZIO.foreachDiscard(payouts.toList) { case (uid, m) =>
                      for {
@@ -94,73 +102,16 @@ object FamilyService {
                        .when(m.currency != currency)
                    }
 
-              total = payouts.values.map(_.amountMinor).sum
-
-              // Lock owner account for update
-              ownerAcc <- db
-                            .query {
-                              AccountRepo.findByUserForUpdate(owner)
-                            }
-                            .flatMap {
-                              ZIO
-                                .fromOption(_)
-                                .orElseFail(AppError.NotFound("Owner account not found"))
-                            }
-
-              _ <- ZIO
-                     .fail(AppError.Validation("Currency mismatch"))
-                     .when(ownerAcc.currency != currency)
-              _ <- ZIO
-                     .fail(AppError.Validation("Insufficient funds"))
-                     .when(ownerAcc.balanceMinor < total)
-
-              // Lock and validate recipient accounts
-              recipientIds   = payouts.keys.toList.sortBy(_.toString)
-              recipientAccs <- ZIO.foreach(recipientIds) { uid =>
-                                 db.query(AccountRepo.findByUserForUpdate(uid)).flatMap {
-                                   ZIO
-                                     .fromOption(_)
-                                     .orElseFail(
-                                       AppError.NotFound(s"Recipient account not found: $uid")
-                                     )
-                                 }
-                               }
-
-              _ <- ZIO.foreachDiscard(recipientAccs) { a =>
-                     ZIO
-                       .fail(AppError.Validation("Currency mismatch"))
-                       .when(a.currency != currency)
-                   }
-
-              // Generate transfer data outside transaction
-              transferData <- ZIO.foreach(payouts.toList) { case (toUser, m) =>
-                                for {
-                                  id  <- Random.nextUUID
-                                  now <- Clock.instant
-                                } yield (id, toUser, m, now)
-                              }
-
-              // Execute Balances Update and create transfers in transaction
-              transfers <- db.transaction {
-                             AccountRepo.updateBalance(
-                               ownerAcc.id,
-                               ownerAcc.balanceMinor - total
-                             )
-                             recipientAccs.foreach { acc =>
-                               val uid = acc.userId.get
-                               val amt = payouts(uid).amountMinor
-                               AccountRepo.updateBalance(acc.id, acc.balanceMinor + amt)
-                             }
-
-                             // Generate Transfers and Ledger entries
-                             val transfers = transferData.map { case (id, toUser, m, now) =>
-                               val t = Transfer(
+              now       <- Clock.instant
+              transfers <- ZIO.foreach(payouts.toList) { case (toUser, amount) =>
+                             Random.nextUUID.map(id =>
+                               Transfer(
                                  id = id,
                                  transferType = TransferType.P2P,
                                  fromUserId = owner,
                                  toUserId = Some(toUser),
                                  achDestination = None,
-                                 amount = m,
+                                 amount = amount,
                                  note = Some(s"Family Mode group=$groupId"),
                                  status = TransferStatus.COMPLETED,
                                  idempotencyKey = None,
@@ -168,26 +119,41 @@ object FamilyService {
                                  riskReason = None,
                                  createdAt = now
                                )
-                               TransferRepo.insert(t)
-                               val toAcc = recipientAccs.find(_.userId.contains(toUser)).get
-                               LedgerRepo.insert(
-                                 ownerAcc.id,
-                                 toAcc.id,
-                                 m.amountMinor,
-                                 m.currency,
-                                 s"P2P transfer to $toUser"
-                               )
-                               t
-                             }
-
-                             AuditRepo.append(
-                               "family_distribute",
-                               Some(owner),
-                               correlationId,
-                               s"groupId=$groupId transfers=${transfers.size} total=$total $currency"
                              )
-                             transfers
                            }
+
+              _ <- db.transaction {
+                     val accounts = AccountRepo
+                       .lock(payouts.keySet + owner)
+                       .flatMap(a => a.userId.map(_ -> a))
+                       .toMap
+                     val ownerAcc = accounts
+                       .getOrElse(owner, throw AppError.NotFound("Owner account not found"))
+
+                     transfers.foreach { t =>
+                       val toUser = t.toUserId.getOrElse(owner)
+                       val toAcc  = accounts.getOrElse(
+                         toUser,
+                         throw AppError.NotFound(s"Recipient account not found: $toUser")
+                       )
+                       TransferRepo.insert(t)
+                       LedgerRepo.move(
+                         ownerAcc,
+                         toAcc,
+                         t.amount,
+                         LedgerEntryType.FAMILY,
+                         transferId = Some(t.id)
+                       )
+                     }
+
+                     val total = payouts.values.map(m => BigInt(m.amountMinor)).sum
+                     AuditRepo.append(
+                       "family_distribute",
+                       Some(owner),
+                       correlationId,
+                       s"groupId=$groupId transfers=${transfers.size} total=$total $currency"
+                     )
+                   }
             } yield transfers
       }
     }

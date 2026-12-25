@@ -3,7 +3,7 @@ package migrantbank.service
 import java.util.UUID
 
 import migrantbank.db.Db
-import migrantbank.domain.*
+import migrantbank.domain.{*, given}
 import migrantbank.repo.*
 import zio.*
 
@@ -37,83 +37,18 @@ object FundingService {
             source: String,
             correlationId: String
         ): IO[AppError, Account] =
-          if amount.amountMinor <= 0 then ZIO.fail(AppError.Validation("Amount must be > 0"))
-          else if source.trim.isEmpty then ZIO.fail(AppError.Validation("Source required"))
+          if source.trim.isEmpty then ZIO.fail(AppError.Validation("Source required"))
           else
-            for {
-              userAcc <- db
-                           .query {
-                             AccountRepo.findByUserForUpdate(userId)
-                           }
-                           .flatMap {
-                             ZIO
-                               .fromOption(_)
-                               .orElseFail(AppError.NotFound("Account not found"))
-                           }
-              sysAcc <- db
-                          .query {
-                            AccountRepo.getByIdForUpdate(SystemAccounts.TopupClearing)
-                          }
-                          .flatMap {
-                            ZIO
-                              .fromOption(_)
-                              .orElseFail(AppError.NotFound("System account not found"))
-                          }
-
-              _ <- ZIO
-                     .fail(AppError.Validation("Currency mismatch"))
-                     .when(
-                       userAcc.currency != amount.currency || sysAcc.currency != amount.currency
-                     )
-
-              newUserBal = userAcc.balanceMinor + amount.amountMinor
-              newSysBal  = sysAcc.balanceMinor - amount.amountMinor
-
-              transferId <- Random.nextUUID
-              now        <- Clock.instant
-
-              _ <- db.transaction {
-                     AccountRepo.updateBalance(userAcc.id, newUserBal)
-                     AccountRepo.updateBalance(sysAcc.id, newSysBal)
-
-                     val t = Transfer(
-                       id = transferId,
-                       transferType = TransferType.ACH,
-                       fromUserId = userId,
-                       toUserId = None,
-                       achDestination = Some(s"TOPUP:$source"),
-                       amount = amount,
-                       note = Some("Top-up"),
-                       status = TransferStatus.COMPLETED,
-                       idempotencyKey = None,
-                       riskFlag = false,
-                       riskReason = None,
-                       createdAt = now
-                     )
-
-                     TransferRepo.insert(t)
-                     LedgerRepo.insert(
-                       sysAcc.id,
-                       userAcc.id,
-                       amount.amountMinor,
-                       amount.currency,
-                       "Top-up debit from clearing"
-                     )
-                     AuditRepo.append(
-                       "funding_topup",
-                       Some(userId),
-                       correlationId,
-                       s"amount=${amount.amountMinor} ${amount.currency}, source=$source"
-                     )
-                   }
-            } yield Account(
-              userAcc.id,
-              userAcc.userId,
-              userAcc.accountType,
-              userAcc.name,
-              userAcc.currency,
-              newUserBal,
-              userAcc.createdAt
+            fund(
+              userId,
+              amount,
+              clearing = SystemAccounts.TopupClearing,
+              entryType = LedgerEntryType.TOPUP,
+              destination = s"TOPUP:$source",
+              note = "Top-up",
+              auditKind = "funding_topup",
+              auditDetails = s"source=$source",
+              correlationId
             )
 
         override def cashDeposit(
@@ -122,85 +57,88 @@ object FundingService {
             branchRef: String,
             correlationId: String
         ): IO[AppError, Account] =
-          if amount.amountMinor <= 0 then ZIO.fail(AppError.Validation("Amount must be > 0"))
-          else if branchRef.trim.isEmpty then ZIO.fail(
+          if branchRef.trim.isEmpty then ZIO.fail(
             AppError.Validation("Branch reference required")
           )
           else
+            fund(
+              userId,
+              amount,
+              clearing = SystemAccounts.CashClearing,
+              entryType = LedgerEntryType.CASH_DEPOSIT,
+              destination = s"CASH_DEPOSIT:$branchRef",
+              note = "Cash deposit",
+              auditKind = "funding_cash_deposit",
+              auditDetails = s"branchRef=$branchRef",
+              correlationId
+            )
+
+        private def fund(
+            userId: UUID,
+            amount: Money,
+            clearing: UUID,
+            entryType: LedgerEntryType,
+            destination: String,
+            note: String,
+            auditKind: String,
+            auditDetails: String,
+            correlationId: String
+        ): IO[AppError, Account] =
+          if amount.amountMinor <= 0 then ZIO.fail(AppError.Validation("Amount must be > 0"))
+          else
             for {
-              userAcc <- db
-                           .query {
-                             AccountRepo.findByUserForUpdate(userId)
-                           }
-                           .flatMap {
-                             ZIO
-                               .fromOption(_)
-                               .orElseFail(AppError.NotFound("Account not found"))
-                           }
-              sysAcc <- db
-                          .query {
-                            AccountRepo.getByIdForUpdate(SystemAccounts.CashClearing)
-                          }
-                          .flatMap {
-                            ZIO
-                              .fromOption(_)
-                              .orElseFail(AppError.NotFound("System account not found"))
-                          }
-
-              _ <- ZIO
-                     .fail(AppError.Validation("Currency mismatch"))
-                     .when(
-                       userAcc.currency != amount.currency || sysAcc.currency != amount.currency
-                     )
-
-              newUserBal = userAcc.balanceMinor + amount.amountMinor
-              newSysBal  = sysAcc.balanceMinor - amount.amountMinor
-
               transferId <- Random.nextUUID
               now        <- Clock.instant
+              account    <- db.transaction {
+                           val accounts = AccountRepo.lock(Set(userId), Set(clearing))
+                           val userAcc  = accounts
+                             .find(_.userId.contains(userId))
+                             .getOrElse(throw AppError.NotFound("Account not found"))
+                           val clearingAcc = accounts
+                             .find(_.id == clearing)
+                             .getOrElse(throw AppError.NotFound("System account not found"))
 
-              _ <- db.transaction {
-                     AccountRepo.updateBalance(userAcc.id, newUserBal)
-                     AccountRepo.updateBalance(sysAcc.id, newSysBal)
-
-                     val t = Transfer(
-                       id = transferId,
-                       transferType = TransferType.ACH,
-                       fromUserId = userId,
-                       toUserId = None,
-                       achDestination = Some(s"CASH_DEPOSIT:$branchRef"),
-                       amount = amount,
-                       note = Some("Cash deposit"),
-                       status = TransferStatus.COMPLETED,
-                       idempotencyKey = None,
-                       riskFlag = false,
-                       riskReason = None,
-                       createdAt = now
-                     )
-
-                     TransferRepo.insert(t)
-                     LedgerRepo.insert(
-                       sysAcc.id,
-                       userAcc.id,
-                       amount.amountMinor,
-                       amount.currency,
-                       "Cash deposit"
-                     )
-                     AuditRepo.append(
-                       "funding_cash_deposit",
-                       Some(userId),
-                       correlationId,
-                       s"amount=${amount.amountMinor} ${amount.currency}, branchRef=$branchRef"
-                     )
-                   }
+                           TransferRepo.insert(
+                             Transfer(
+                               id = transferId,
+                               transferType = TransferType.ACH,
+                               fromUserId = userId,
+                               toUserId = None,
+                               achDestination = Some(destination),
+                               amount = amount,
+                               note = Some(note),
+                               status = TransferStatus.COMPLETED,
+                               idempotencyKey = None,
+                               riskFlag = false,
+                               riskReason = None,
+                               createdAt = now
+                             )
+                           )
+                           LedgerRepo.move(
+                             clearingAcc,
+                             userAcc,
+                             amount,
+                             entryType,
+                             transferId = Some(transferId),
+                             overdraw = true
+                           )
+                           AuditRepo.append(
+                             auditKind,
+                             Some(userId),
+                             correlationId,
+                             s"amount=${amount.amountMinor} ${amount.currency}, $auditDetails"
+                           )
+                           // The account is locked, so nothing else has changed the balance.
+                           userAcc.copy(balanceMinor = userAcc.balanceMinor + amount.amountMinor)
+                         }
             } yield Account(
-              userAcc.id,
-              userAcc.userId,
-              userAcc.accountType,
-              userAcc.name,
-              userAcc.currency,
-              newUserBal,
-              userAcc.createdAt
+              account.id,
+              account.userId,
+              account.accountType,
+              account.name,
+              account.currency,
+              account.balanceMinor,
+              account.createdAt
             )
       }
     }

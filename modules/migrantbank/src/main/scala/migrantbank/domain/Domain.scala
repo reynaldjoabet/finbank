@@ -8,38 +8,49 @@ import zio.json.*
 
 given CanEqual[UUID, UUID] = CanEqual.derived
 
-final case class Money(amountMinor: Long, currency: String) derives JsonEncoder, JsonDecoder
+final case class Money(amountMinor: Long, currency: String)
+    derives JsonEncoder,
+      JsonDecoder,
+      DbCodec,
+      CanEqual
 
 enum KycStatus derives JsonEncoder, JsonDecoder, DbCodec, CanEqual {
   case PENDING, VERIFIED, REJECTED, MANUAL_REVIEW_REQUIRED
 }
 
-enum CardKind derives JsonEncoder, JsonDecoder, CanEqual {
+enum CardKind derives JsonEncoder, JsonDecoder, DbCodec, CanEqual {
   case VIRTUAL, PHYSICAL
 }
 
-enum CardStatus derives JsonEncoder, JsonDecoder, CanEqual {
+enum CardStatus derives JsonEncoder, JsonDecoder, DbCodec, CanEqual {
   case ACTIVE, BLOCKED, CLOSED
 }
 
-enum DeliveryStatus derives JsonEncoder, JsonDecoder, CanEqual {
+enum DeliveryStatus derives JsonEncoder, JsonDecoder, DbCodec, CanEqual {
   case NOT_ORDERED, ORDERED, SHIPPED, DELIVERED, FAILED
 }
 
-enum TransferType derives JsonEncoder, JsonDecoder, CanEqual {
+enum TransferType derives JsonEncoder, JsonDecoder, DbCodec, CanEqual {
   case P2P, ACH
 }
 
-enum TransferStatus derives JsonEncoder, JsonDecoder, CanEqual {
+enum TransferStatus derives JsonEncoder, JsonDecoder, DbCodec, CanEqual {
   case PROCESSING, COMPLETED, FAILED
 }
 
-enum LoanStatus derives JsonEncoder, JsonDecoder, CanEqual {
+enum LoanStatus derives JsonEncoder, JsonDecoder, DbCodec, CanEqual {
   case OFFERED, ACTIVE, REPAID, DEFAULTED
 }
 
-enum TicketStatus derives JsonEncoder, JsonDecoder, CanEqual {
+enum TicketStatus derives JsonEncoder, JsonDecoder, DbCodec, CanEqual {
   case OPEN, IN_PROGRESS, CLOSED
+}
+
+/**
+  * Why a ledger entry was written (`ledger_entries.entry_type`).
+  */
+enum LedgerEntryType derives DbCodec, CanEqual {
+  case TOPUP, CASH_DEPOSIT, P2P, FAMILY, ACH, ACH_REVERSAL, LOAN
 }
 
 final case class UserProfile(
@@ -81,7 +92,8 @@ final case class Card(
     deliveryStatus: DeliveryStatus,
     createdAt: Instant
 ) derives JsonEncoder,
-      JsonDecoder
+      JsonDecoder,
+      DbCodec
 
 final case class Transfer(
     id: UUID,
@@ -97,7 +109,8 @@ final case class Transfer(
     riskReason: Option[String],
     createdAt: Instant
 ) derives JsonEncoder,
-      JsonDecoder
+      JsonDecoder,
+      DbCodec
 
 final case class FamilyGroup(
     id: UUID,
@@ -113,7 +126,8 @@ final case class PaycheckEnrollment(
     partnerRef: String,
     createdAt: Instant
 ) derives JsonEncoder,
-      JsonDecoder
+      JsonDecoder,
+      DbCodec
 
 final case class Loan(
     id: UUID,
@@ -124,7 +138,8 @@ final case class Loan(
     status: LoanStatus,
     createdAt: Instant
 ) derives JsonEncoder,
-      JsonDecoder
+      JsonDecoder,
+      DbCodec
 
 final case class SupportTicket(
     id: UUID,
@@ -133,7 +148,8 @@ final case class SupportTicket(
     status: TicketStatus,
     createdAt: Instant
 ) derives JsonEncoder,
-      JsonDecoder
+      JsonDecoder,
+      DbCodec
 
 final case class AuditEvent(
     at: Instant,
@@ -142,7 +158,8 @@ final case class AuditEvent(
     correlationId: String,
     details: String
 ) derives JsonEncoder,
-      JsonDecoder
+      JsonDecoder,
+      DbCodec
 
 final case class AuthTokens(accessToken: String, refreshToken: String)
     derives JsonEncoder,

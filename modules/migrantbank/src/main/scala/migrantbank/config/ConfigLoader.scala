@@ -7,10 +7,9 @@ import zio.config.typesafe.TypesafeConfigProvider
 
 object ConfigLoader {
 
-  // Automatically derives the configuration structure from your case classes
-  // Note: It maps camelCase Scala fields to camelCase HOCON keys by default.
+  // Derived from the case classes. The keys in application.conf are kebab-case (`max-pool-size`).
   private val configDescriptor: Config[AppConfig] =
-    deriveConfig[AppConfig].nested("app")
+    deriveConfig[AppConfig].nested("app").toKebabCase
 
   private val configProvider: ConfigProvider =
     TypesafeConfigProvider.fromResourcePath()

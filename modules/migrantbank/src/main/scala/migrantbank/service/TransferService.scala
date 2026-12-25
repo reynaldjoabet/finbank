@@ -2,6 +2,7 @@ package migrantbank.service
 
 import java.util.UUID
 
+import com.augustnagro.magnum.DbTx
 import migrantbank.config.AppConfig
 import migrantbank.db.Db
 import migrantbank.domain.{*, given}
@@ -60,99 +61,35 @@ object TransferService {
             correlationId: String
         ): IO[AppError, Transfer] =
           if from == to then ZIO.fail(AppError.Validation("Cannot transfer to self"))
-          else if amount.amountMinor <= 0 then ZIO.fail(AppError.Validation("Amount must be > 0"))
           else
-            for {
-              existing <- idempotencyKey match {
-                            case Some(k) =>
-                              db.query {
-                                TransferRepo.findByIdempotency(from, TransferType.P2P, k)
-                              }
-                            case None => ZIO.succeed(None)
-                          }
-
-              t <- existing match {
-                     case Some(found) => ZIO.succeed(found)
-                     case None        =>
-                       for {
-                         fromAcc <- db
-                                      .query {
-                                        AccountRepo.findByUserForUpdate(from)
-                                      }
-                                      .flatMap {
-                                        ZIO
-                                          .fromOption(_)
-                                          .orElseFail(
-                                            AppError.NotFound("Sender account not found")
-                                          )
-                                      }
-                         toAcc <- db
-                                    .query {
-                                      AccountRepo.findByUserForUpdate(to)
-                                    }
-                                    .flatMap {
-                                      ZIO
-                                        .fromOption(_)
-                                        .orElseFail(
-                                          AppError.NotFound("Recipient account not found")
-                                        )
-                                    }
-
-                         _ <- ZIO
-                                .fail(AppError.Validation("Currency mismatch"))
-                                .when(
-                                  fromAcc.currency != amount.currency || toAcc.currency != amount.currency
-                                )
-                         _ <- ZIO
-                                .fail(AppError.Validation("Insufficient funds"))
-                                .when(fromAcc.balanceMinor < amount.amountMinor)
-
-                         id            <- Random.nextUUID
-                         now           <- Clock.instant
-                         (flag, reason) = risk(amount)
-                         transfer       = Transfer(
-                                      id = id,
-                                      transferType = TransferType.P2P,
-                                      fromUserId = from,
-                                      toUserId = Some(to),
-                                      achDestination = None,
-                                      amount = amount,
-                                      note = note,
-                                      status = TransferStatus.COMPLETED,
-                                      idempotencyKey = idempotencyKey,
-                                      riskFlag = flag,
-                                      riskReason = reason,
-                                      createdAt = now
-                                    )
-
-                         _ <- db.transaction {
-                                AccountRepo.updateBalance(
-                                  fromAcc.id,
-                                  fromAcc.balanceMinor - amount.amountMinor
-                                )
-                                AccountRepo.updateBalance(
-                                  toAcc.id,
-                                  toAcc.balanceMinor + amount.amountMinor
-                                )
-
-                                TransferRepo.insert(transfer)
-                                LedgerRepo.insert(
-                                  fromAcc.id,
-                                  toAcc.id,
-                                  amount.amountMinor,
-                                  amount.currency,
-                                  s"P2P transfer $id"
-                                )
-                                AuditRepo.append(
-                                  "transfer_p2p",
-                                  Some(from),
-                                  correlationId,
-                                  s"to=$to amount=${amount.amountMinor} ${amount.currency} flag=$flag"
-                                )
-                              }
-                       } yield transfer
-                   }
-            } yield t
+            create(
+              TransferType.P2P,
+              from,
+              toUserId = Some(to),
+              achDestination = None,
+              amount,
+              note,
+              TransferStatus.COMPLETED,
+              idempotencyKey
+            ) { (transfer, accounts) =>
+              LedgerRepo.move(
+                accounts
+                  .find(_.userId.contains(from))
+                  .getOrElse(throw AppError.NotFound("Sender account not found")),
+                accounts
+                  .find(_.userId.contains(to))
+                  .getOrElse(throw AppError.NotFound("Recipient account not found")),
+                amount,
+                LedgerEntryType.P2P,
+                transferId = Some(transfer.id)
+              )
+              AuditRepo.append(
+                "transfer_p2p",
+                Some(from),
+                correlationId,
+                s"to=$to amount=${amount.amountMinor} ${amount.currency} flag=${transfer.riskFlag}"
+              )
+            }
 
         override def ach(
             from: UUID,
@@ -163,100 +100,96 @@ object TransferService {
             correlationId: String
         ): IO[AppError, Transfer] =
           if destination.trim.isEmpty then ZIO.fail(AppError.Validation("Destination required"))
-          else if amount.amountMinor <= 0 then ZIO.fail(AppError.Validation("Amount must be > 0"))
+          else
+            create(
+              TransferType.ACH,
+              from,
+              toUserId = None,
+              achDestination = Some(destination),
+              amount,
+              note,
+              TransferStatus.PROCESSING,
+              idempotencyKey
+            ) { (transfer, accounts) =>
+              LedgerRepo.move(
+                accounts
+                  .find(_.userId.contains(from))
+                  .getOrElse(throw AppError.NotFound("Sender account not found")),
+                clearing(accounts),
+                amount,
+                LedgerEntryType.ACH,
+                transferId = Some(transfer.id)
+              )
+              AuditRepo.append(
+                "transfer_ach_created",
+                Some(from),
+                correlationId,
+                s"dest=$destination amount=${amount.amountMinor} ${amount.currency} flag=${transfer.riskFlag}"
+              )
+            }
+
+        private def clearing(accounts: List[AccountRow]): AccountRow =
+          accounts
+            .find(_.id == SystemAccounts.AchClearing)
+            .getOrElse(throw AppError.NotFound("Clearing account not found"))
+
+        /**
+          * Locks the accounts, looks for an earlier transfer with the same key, and only then
+          * stores this one and moves the money with `settle`, all in one transaction.
+          */
+        private def create(
+            transferType: TransferType,
+            from: UUID,
+            toUserId: Option[UUID],
+            achDestination: Option[String],
+            amount: Money,
+            note: Option[String],
+            status: TransferStatus,
+            idempotencyKey: Option[String]
+        )(settle: DbTx ?=> (Transfer, List[AccountRow]) => Unit): IO[AppError, Transfer] =
+          if amount.amountMinor <= 0 then ZIO.fail(AppError.Validation("Amount must be > 0"))
           else
             for {
-              existing <- idempotencyKey match {
-                            case Some(k) =>
-                              db.query {
-                                TransferRepo.findByIdempotency(from, TransferType.ACH, k)
-                              }
-                            case None => ZIO.succeed(None)
+              id            <- Random.nextUUID
+              now           <- Clock.instant
+              (flag, reason) = risk(amount)
+              transfer       = Transfer(
+                           id = id,
+                           transferType = transferType,
+                           fromUserId = from,
+                           toUserId = toUserId,
+                           achDestination = achDestination,
+                           amount = amount,
+                           note = note,
+                           status = status,
+                           idempotencyKey = idempotencyKey,
+                           riskFlag = flag,
+                           riskReason = reason,
+                           createdAt = now
+                         )
+              stored <- db.transaction {
+                          val accounts = AccountRepo.lock(
+                            Set(from) ++ toUserId,
+                            if (transferType == TransferType.ACH) Set(SystemAccounts.AchClearing)
+                            else Set.empty
+                          )
+                          idempotencyKey
+                            .flatMap(TransferRepo.findByIdempotency(from, transferType, _)) match {
+                            case Some(earlier)
+                                if earlier.amount == amount && earlier.toUserId == toUserId &&
+                                  earlier.achDestination == achDestination =>
+                              earlier
+                            case Some(_) =>
+                              throw AppError.Conflict(
+                                "Idempotency-Key was used for a different transfer"
+                              )
+                            case None =>
+                              TransferRepo.insert(transfer)
+                              settle(transfer, accounts)
+                              transfer
                           }
-
-              t <- existing match {
-                     case Some(found) => ZIO.succeed(found)
-                     case None        =>
-                       for {
-                         fromAcc <- db
-                                      .query {
-                                        AccountRepo.findByUserForUpdate(from)
-                                      }
-                                      .flatMap {
-                                        ZIO
-                                          .fromOption(_)
-                                          .orElseFail(
-                                            AppError.NotFound("Sender account not found")
-                                          )
-                                      }
-                         clearing <- db
-                                       .query {
-                                         AccountRepo.getByIdForUpdate(SystemAccounts.AchClearing)
-                                       }
-                                       .flatMap {
-                                         ZIO
-                                           .fromOption(_)
-                                           .orElseFail(
-                                             AppError.NotFound("Clearing account not found")
-                                           )
-                                       }
-
-                         _ <-
-                           ZIO
-                             .fail(AppError.Validation("Currency mismatch"))
-                             .when(
-                               fromAcc.currency != amount.currency || clearing.currency != amount.currency
-                             )
-                         _ <- ZIO
-                                .fail(AppError.Validation("Insufficient funds"))
-                                .when(fromAcc.balanceMinor < amount.amountMinor)
-
-                         id            <- Random.nextUUID
-                         now           <- Clock.instant
-                         (flag, reason) = risk(amount)
-                         transfer       = Transfer(
-                                      id = id,
-                                      transferType = TransferType.ACH,
-                                      fromUserId = from,
-                                      toUserId = None,
-                                      achDestination = Some(destination),
-                                      amount = amount,
-                                      note = note,
-                                      status = TransferStatus.PROCESSING,
-                                      idempotencyKey = idempotencyKey,
-                                      riskFlag = flag,
-                                      riskReason = reason,
-                                      createdAt = now
-                                    )
-
-                         _ <- db.transaction {
-                                AccountRepo.updateBalance(
-                                  fromAcc.id,
-                                  fromAcc.balanceMinor - amount.amountMinor
-                                )
-                                AccountRepo.updateBalance(
-                                  clearing.id,
-                                  clearing.balanceMinor + amount.amountMinor
-                                )
-
-                                TransferRepo.insert(transfer)
-                                LedgerRepo.insert(
-                                  fromAcc.id,
-                                  clearing.id,
-                                  amount.amountMinor,
-                                  amount.currency,
-                                  s"ACH transfer $id"
-                                )
-                                AuditRepo.append(
-                                  "transfer_ach_created",
-                                  Some(from),
-                                  correlationId,
-                                  s"dest=$destination amount=${amount.amountMinor} ${amount.currency} flag=$flag"
-                                )
-                              }
-                       } yield transfer
-                   }
-            } yield t
+                        }
+            } yield stored
 
         override def list(userId: UUID): IO[AppError, List[Transfer]] =
           db.query {
@@ -268,73 +201,43 @@ object TransferService {
             status: TransferStatus,
             correlationId: String
         ): IO[AppError, Unit] =
-          for {
-            t <- db.query(TransferRepo.get(transferId))
-            _ <- (t.status, status) match {
-                   case (TransferStatus.PROCESSING, TransferStatus.FAILED) =>
-                     for {
-                       clearing <- db
-                                     .query {
-                                       AccountRepo.getByIdForUpdate(SystemAccounts.AchClearing)
-                                     }
-                                     .flatMap {
-                                       ZIO
-                                         .fromOption(_)
-                                         .orElseFail(
-                                           AppError.NotFound("Clearing account not found")
-                                         )
-                                     }
-                       senderAcc <- db
-                                      .query {
-                                        AccountRepo.findByUserForUpdate(t.fromUserId)
-                                      }
-                                      .flatMap {
-                                        ZIO
-                                          .fromOption(_)
-                                          .orElseFail(
-                                            AppError.NotFound("Sender account not found")
-                                          )
-                                      }
-                       _ <-
-                         ZIO
-                           .fail(AppError.Validation("Currency mismatch"))
-                           .when(
-                             clearing.currency != t.amount.currency || senderAcc.currency != t.amount.currency
-                           )
-                       _ <- ZIO
-                              .fail(AppError.Validation("Clearing insufficient"))
-                              .when(clearing.balanceMinor < t.amount.amountMinor)
+          db.transaction {
+            val finished =
+              if (status == TransferStatus.PROCESSING) None
+              else TransferRepo.finish(transferId, status)
 
-                       _ <- db.transaction {
-                              AccountRepo.updateBalance(
-                                clearing.id,
-                                clearing.balanceMinor - t.amount.amountMinor
-                              )
-                              AccountRepo.updateBalance(
-                                senderAcc.id,
-                                senderAcc.balanceMinor + t.amount.amountMinor
-                              )
-                              LedgerRepo.insert(
-                                clearing.id,
-                                senderAcc.id,
-                                t.amount.amountMinor,
-                                t.amount.currency,
-                                s"Reversal for transfer ${t.id}"
-                              )
-                            }
-                     } yield ()
-                   case _ => ZIO.unit
-                 }
-            _ <- db.transaction {
-                   TransferRepo.updateStatus(transferId, status)
-                   AuditRepo.append(
-                     "admin_transfer_status",
-                     Some(t.fromUserId),
-                     correlationId,
-                     s"transferId=$transferId status=$status"
-                   )
-                 }
-          } yield ()
+            finished match {
+              case Some(t) =>
+                if (status == TransferStatus.FAILED) refund(t)
+                AuditRepo.append(
+                  "admin_transfer_status",
+                  Some(t.fromUserId),
+                  correlationId,
+                  s"transferId=$transferId status=$status"
+                )
+              case None =>
+                TransferRepo.findById(transferId) match {
+                  case None                          => throw AppError.NotFound(s"Transfer $transferId not found")
+                  case Some(t) if t.status == status => ()
+                  case Some(t)                       =>
+                    throw AppError.Conflict(s"Transfer is ${t.status} and can't become $status")
+                }
+            }
+          }
+
+        private def refund(t: Transfer)(using DbTx): Unit = {
+          val accounts = AccountRepo.lock(Set(t.fromUserId), Set(SystemAccounts.AchClearing))
+          LedgerRepo.move(
+            clearing(accounts),
+            accounts
+              .find(_.userId.contains(t.fromUserId))
+              .getOrElse(throw AppError.NotFound("Sender account not found")),
+            t.amount,
+            LedgerEntryType.ACH_REVERSAL,
+            transferId = Some(t.id),
+            insufficient = "Clearing insufficient"
+          )
+        }
       }
     }
 

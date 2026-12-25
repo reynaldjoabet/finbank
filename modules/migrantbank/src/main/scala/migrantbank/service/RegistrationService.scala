@@ -1,5 +1,6 @@
 package migrantbank.service
 
+import java.security.SecureRandom
 import java.time.Instant
 import java.util.UUID
 
@@ -57,6 +58,8 @@ object RegistrationService {
           sms: SmsClient
       ) =>
         new RegistrationService {
+
+          private val secureRandom = new SecureRandom()
 
           private def validate(p: UserProfile): IO[AppError, Unit] =
             for {
@@ -135,7 +138,8 @@ object RegistrationService {
 
               _ <- ZIO.when(finalKyc == KycStatus.VERIFIED) {
                      for {
-                       code <- Random.nextIntBetween(100000, 999999).map(_.toString)
+                       // Not zio.Random, whose numbers can be predicted.
+                       code <- ZIO.succeed(secureRandom.nextInt(100000, 1000000).toString)
                        now  <- Clock.instant
                        exp   = now.plusSeconds(
                                cfg.security.smsCodeTtlMinutes.toLong * 60L
@@ -197,6 +201,9 @@ object RegistrationService {
 
               // Atomic database operations for account/card/token setup
               result <- db.transaction {
+                          // The check above only saves work; this one decides, once per code.
+                          if (!SmsCodeRepo.consume(userId, smsCode, now))
+                            throw AppError.Validation("Invalid or expired SMS code")
                           UserRepo.updatePassword(userId, pwdHash)
                           val acc =
                             AccountRepo.ensureUserAccount(userId, currency = "USD")
