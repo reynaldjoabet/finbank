@@ -22,23 +22,22 @@ enum IdentificationType:
   case `BOU_SORT_CODE`
   case `SACCO_MEMBER_ID`
   case `MERCHANT_CODE`
+  case `unknown_default_open_api`
 
 object IdentificationType:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given identificationTypeCodec: JsonValueCodec[IdentificationType] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "MSISDN" => "MSISDN"
-          case "ACCOUNT_NUMBER" => "ACCOUNT_NUMBER"
-          case "IBAN" => "IBAN"
-          case "NATIONAL_ID" => "NATIONAL_ID"
-          case "BOU_SORT_CODE" => "BOU_SORT_CODE"
-          case "SACCO_MEMBER_ID" => "SACCO_MEMBER_ID"
-          case "MERCHANT_CODE" => "MERCHANT_CODE"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given identificationTypeCodec: JsonValueCodec[IdentificationType] = _root_.account.information.EnumCodec.withUnknownCase(
+    IdentificationType.values,
+    IdentificationType.`unknown_default_open_api`,
+    "MSISDN",
+    "ACCOUNT_NUMBER",
+    "IBAN",
+    "NATIONAL_ID",
+    "BOU_SORT_CODE",
+    "SACCO_MEMBER_ID",
+    "MERCHANT_CODE",
+    "unknown_default_open_api",
+  )
 end IdentificationType
 

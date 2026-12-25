@@ -21,22 +21,21 @@ enum BalanceType:
   case `CREDIT_LIMIT`
   case `FORWARD_AVAILABLE`
   case `FLOAT`
+  case `unknown_default_open_api`
 
 object BalanceType:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given balanceTypeCodec: JsonValueCodec[BalanceType] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "AVAILABLE" => "AVAILABLE"
-          case "BOOKED" => "BOOKED"
-          case "EXPECTED" => "EXPECTED"
-          case "CREDIT_LIMIT" => "CREDIT_LIMIT"
-          case "FORWARD_AVAILABLE" => "FORWARD_AVAILABLE"
-          case "FLOAT" => "FLOAT"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given balanceTypeCodec: JsonValueCodec[BalanceType] = _root_.account.information.EnumCodec.withUnknownCase(
+    BalanceType.values,
+    BalanceType.`unknown_default_open_api`,
+    "AVAILABLE",
+    "BOOKED",
+    "EXPECTED",
+    "CREDIT_LIMIT",
+    "FORWARD_AVAILABLE",
+    "FLOAT",
+    "unknown_default_open_api",
+  )
 end BalanceType
 

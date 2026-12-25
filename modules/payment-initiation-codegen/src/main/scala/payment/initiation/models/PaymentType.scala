@@ -23,24 +23,23 @@ enum PaymentType:
   case `MERCHANT_PAYMENT`
   case `BULK_DISBURSEMENT`
   case `SCHEDULED`
+  case `unknown_default_open_api`
 
 object PaymentType:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given paymentTypeCodec: JsonValueCodec[PaymentType] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "DOMESTIC_BANK" => "DOMESTIC_BANK"
-          case "BANK_TO_WALLET" => "BANK_TO_WALLET"
-          case "WALLET_TO_BANK" => "WALLET_TO_BANK"
-          case "WALLET_TO_WALLET" => "WALLET_TO_WALLET"
-          case "BILL_PAYMENT" => "BILL_PAYMENT"
-          case "MERCHANT_PAYMENT" => "MERCHANT_PAYMENT"
-          case "BULK_DISBURSEMENT" => "BULK_DISBURSEMENT"
-          case "SCHEDULED" => "SCHEDULED"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given paymentTypeCodec: JsonValueCodec[PaymentType] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+    PaymentType.values,
+    PaymentType.`unknown_default_open_api`,
+    "DOMESTIC_BANK",
+    "BANK_TO_WALLET",
+    "WALLET_TO_BANK",
+    "WALLET_TO_WALLET",
+    "BILL_PAYMENT",
+    "MERCHANT_PAYMENT",
+    "BULK_DISBURSEMENT",
+    "SCHEDULED",
+    "unknown_default_open_api",
+  )
 end PaymentType
 

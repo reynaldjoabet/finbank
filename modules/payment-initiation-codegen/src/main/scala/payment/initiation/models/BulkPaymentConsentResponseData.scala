@@ -26,5 +26,5 @@ case class BulkPaymentConsentResponseData(
   @named("Charges") charges: Option[Seq[Charge]] = scala.None
 )
 
-object BulkPaymentConsentResponseDataEnums:
-end BulkPaymentConsentResponseDataEnums
+object BulkPaymentConsentResponseData:
+end BulkPaymentConsentResponseData

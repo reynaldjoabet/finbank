@@ -74,7 +74,15 @@ val dbDependencies = Seq(
   quill,
   hikaricp,
   flyway,
+  flywayPostgres,
   jwtZioJson
+)
+
+// For modules whose tests start PostgreSQL in Docker: a JVM of their own, so that the
+// container is removed when the tests end.
+val dbTestSettings = Seq(
+  libraryDependencies += testcontainersPostgres,
+  Test / fork         := true
 )
 
 // Shared by both OpenAPI client modules. The only differences between them are
@@ -90,6 +98,10 @@ lazy val codegenSettings = Seq(
   // Shared ignore file lives one level up, in modules/ -- i.e. each module's
   // parent dir. getParentFile keeps the path normalized (no literal /../).
   openApiIgnoreFileOverride := (baseDirectory.value.getParentFile / ".openapi-generator-ignore").getPath,
+  // Two templates of generator 7.29.0 with one change each: `_root_.` before EnumCodec's package. Without it, the
+  // enum value `account` hides the package `account` and the generated code doesn't compile. When updating the
+  // generator, copy them again from its jar (scala-sttp4-jsoniter/), or delete them if it is fixed there.
+  openApiTemplateDir := (baseDirectory.value.getParentFile / "openapi-templates").getPath,
   // Put generated sources where SBT expects managed sources
   openApiOutputDir          := ((Compile / baseDirectory).value / "src/main/scala").getAbsolutePath,
   openApiGenerateModelTests := SettingDisabled,
@@ -174,12 +186,14 @@ lazy val billing = (project in file("modules/billing"))
   )
 
 lazy val coinstar = (project in file("modules/coinstar"))
+  .settings(dbTestSettings)
   .settings(
     name                 := "coinstar",
     libraryDependencies ++= commonDependencies ++ dbDependencies
   )
 
 lazy val migrantbank = (project in file("modules/migrantbank"))
+  .settings(dbTestSettings)
   .settings(
     name                 := "migrantbank",
     libraryDependencies ++= commonDependencies ++ dbDependencies ++ Seq(

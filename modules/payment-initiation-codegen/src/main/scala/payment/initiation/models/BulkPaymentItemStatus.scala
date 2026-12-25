@@ -26,5 +26,5 @@ case class BulkPaymentItemStatus(
   @named("Charges") charges: Option[Seq[Charge]] = scala.None
 )
 
-object BulkPaymentItemStatusEnums:
-end BulkPaymentItemStatusEnums
+object BulkPaymentItemStatus:
+end BulkPaymentItemStatus

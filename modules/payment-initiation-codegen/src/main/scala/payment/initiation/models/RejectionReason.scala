@@ -26,27 +26,26 @@ enum RejectionReason:
   case `PSU_DENIED`
   case `CONSENT_EXPIRED`
   case `BILLER_REJECTED`
+  case `unknown_default_open_api`
 
 object RejectionReason:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given rejectionReasonCodec: JsonValueCodec[RejectionReason] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "INSUFFICIENT_FUNDS" => "INSUFFICIENT_FUNDS"
-          case "ACCOUNT_BLOCKED" => "ACCOUNT_BLOCKED"
-          case "INVALID_CREDITOR" => "INVALID_CREDITOR"
-          case "COMPLIANCE_BLOCK" => "COMPLIANCE_BLOCK"
-          case "DAILY_LIMIT" => "DAILY_LIMIT"
-          case "NETWORK_UNAVAILABLE" => "NETWORK_UNAVAILABLE"
-          case "TIMEOUT" => "TIMEOUT"
-          case "DUPLICATE" => "DUPLICATE"
-          case "PSU_DENIED" => "PSU_DENIED"
-          case "CONSENT_EXPIRED" => "CONSENT_EXPIRED"
-          case "BILLER_REJECTED" => "BILLER_REJECTED"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given rejectionReasonCodec: JsonValueCodec[RejectionReason] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+    RejectionReason.values,
+    RejectionReason.`unknown_default_open_api`,
+    "INSUFFICIENT_FUNDS",
+    "ACCOUNT_BLOCKED",
+    "INVALID_CREDITOR",
+    "COMPLIANCE_BLOCK",
+    "DAILY_LIMIT",
+    "NETWORK_UNAVAILABLE",
+    "TIMEOUT",
+    "DUPLICATE",
+    "PSU_DENIED",
+    "CONSENT_EXPIRED",
+    "BILLER_REJECTED",
+    "unknown_default_open_api",
+  )
 end RejectionReason
 

@@ -22,5 +22,5 @@ case class CreditorAccount(
   @named("InstitutionFSPId") institutionFSPId: Option[String] = scala.None
 )
 
-object CreditorAccountEnums:
-end CreditorAccountEnums
+object CreditorAccount:
+end CreditorAccount

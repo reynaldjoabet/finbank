@@ -35,5 +35,5 @@ case class Transaction(
   @named("ExchangeRate") exchangeRate: Option[TransactionExchangeRate] = scala.None
 )
 
-object TransactionEnums:
-end TransactionEnums
+object Transaction:
+end Transaction

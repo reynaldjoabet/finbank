@@ -16,13 +16,10 @@ import payment.initiation.models.PaymentExecutionRequest
 import payment.initiation.models.PaymentResponse
 import java.util.UUID
 import payment.initiation.JsonSupport.{*, given}
-import payment.initiation.FormSerializable
-import payment.initiation.FormStyleFormat
-import payment.initiation.HeaderSerializable
+import payment.initiation.ParamEncoding
+import payment.initiation.ParamSerializer
 import payment.initiation.ApiKeyLocation
-import payment.initiation.PathStyleFormat
-import payment.initiation.PathSerializable
-import payment.initiation.CookieSerializable
+import payment.initiation.ParamStyle
 import payment.initiation.Helpers.*
 import sttp.client4.jsoniter.*
 import sttp.client4.*
@@ -80,14 +77,14 @@ case class Payments[Auth <: payment.initiation.Authorization] private (baseUrl: 
    */
   def createPayment(xFapiInteractionId: UUID, xIdempotencyKey: UUID, xUofsConsentId: String, paymentExecutionRequest: PaymentExecutionRequest)(using Auth <:< payment.initiation.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], PaymentResponse]] =
     val requestURL =
-      uri"$baseUrl/payments"
+      ParamEncoding.url(baseUrl, "payments")
 
     basicRequest
       .method(Method.POST, requestURL)
       .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
-      .headers(HeaderSerializable.serialize("x-idempotency-key", xIdempotencyKey, false))
-      .headers(HeaderSerializable.serialize("x-uofs-consent-id", xUofsConsentId, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-idempotency-key", xIdempotencyKey, false))
+      .headers(ParamEncoding.header("x-uofs-consent-id", xUofsConsentId, false))
       .auth(authConfig)
       .body(asJson(paymentExecutionRequest))
       .response(asJson[PaymentResponse])
@@ -112,15 +109,14 @@ case class Payments[Auth <: payment.initiation.Authorization] private (baseUrl: 
    * @param xUofsConsentId Consent artefact ID authorising this request
    */
   def getPayment(paymentId: String, xFapiInteractionId: UUID, xUofsConsentId: String)(using Auth <:< payment.initiation.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], PaymentResponse]] =
-    val paymentIdPathParam = PathSerializable.serialize("paymentId", paymentId, PathStyleFormat.SIMPLE, false)
+    val paymentIdPathParam = ParamEncoding.path("paymentId", paymentId, ParamStyle.SIMPLE, false)
     val requestURL =
-      uri"$baseUrl/payments/${paymentIdPathParam}"
+      ParamEncoding.url(baseUrl, "payments", paymentIdPathParam)
 
     basicRequest
       .method(Method.GET, requestURL)
-      .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
-      .headers(HeaderSerializable.serialize("x-uofs-consent-id", xUofsConsentId, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-uofs-consent-id", xUofsConsentId, false))
       .auth(authConfig)
       .response(asJson[PaymentResponse])
 

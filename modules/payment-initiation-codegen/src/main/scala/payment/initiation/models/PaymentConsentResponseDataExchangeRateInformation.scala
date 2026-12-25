@@ -16,26 +16,25 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.named
 case class PaymentConsentResponseDataExchangeRateInformation(
   @named("UnitCurrency") unitCurrency: Option[String] = scala.None,
   @named("ExchangeRate") exchangeRate: Option[String] = scala.None,
-  @named("RateType") rateType: Option[PaymentConsentResponseDataExchangeRateInformationEnums.RateType] = scala.None
+  @named("RateType") rateType: Option[PaymentConsentResponseDataExchangeRateInformation.RateType] = scala.None
 )
 
-object PaymentConsentResponseDataExchangeRateInformationEnums:
+object PaymentConsentResponseDataExchangeRateInformation:
   enum RateType:
     case `ACTUAL`
     case `INDICATIVE`
     case `AGREED`
+    case `unknown_default_open_api`
 
   object RateType:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given rateTypeCodec: JsonValueCodec[RateType] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "ACTUAL" => "ACTUAL"
-            case "INDICATIVE" => "INDICATIVE"
-            case "AGREED" => "AGREED"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end PaymentConsentResponseDataExchangeRateInformationEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given rateTypeCodec: JsonValueCodec[RateType] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+      RateType.values,
+      RateType.`unknown_default_open_api`,
+      "ACTUAL",
+      "INDICATIVE",
+      "AGREED",
+      "unknown_default_open_api",
+    )
+end PaymentConsentResponseDataExchangeRateInformation

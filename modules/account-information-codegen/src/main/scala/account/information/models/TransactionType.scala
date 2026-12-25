@@ -46,47 +46,46 @@ enum TransactionType:
   case `LOAN_PENALTY`
   case `WELFARE_CONTRIBUTION`
   case `WELFARE_PAYOUT`
+  case `unknown_default_open_api`
 
 object TransactionType:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given transactionTypeCodec: JsonValueCodec[TransactionType] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "TRANSFER" => "TRANSFER"
-          case "PAYMENT" => "PAYMENT"
-          case "DEPOSIT" => "DEPOSIT"
-          case "WITHDRAWAL" => "WITHDRAWAL"
-          case "FEE" => "FEE"
-          case "INTEREST_CREDIT" => "INTEREST_CREDIT"
-          case "INTEREST_DEBIT" => "INTEREST_DEBIT"
-          case "REVERSAL" => "REVERSAL"
-          case "STANDING_ORDER" => "STANDING_ORDER"
-          case "DIRECT_DEBIT" => "DIRECT_DEBIT"
-          case "P2P_TRANSFER" => "P2P_TRANSFER"
-          case "MERCHANT_PAYMENT" => "MERCHANT_PAYMENT"
-          case "BILL_PAYMENT" => "BILL_PAYMENT"
-          case "AIRTIME_PURCHASE" => "AIRTIME_PURCHASE"
-          case "CASH_IN" => "CASH_IN"
-          case "CASH_OUT" => "CASH_OUT"
-          case "BANK_TRANSFER_IN" => "BANK_TRANSFER_IN"
-          case "BANK_TRANSFER_OUT" => "BANK_TRANSFER_OUT"
-          case "INTERNATIONAL_REMITTANCE" => "INTERNATIONAL_REMITTANCE"
-          case "GOVERNMENT_PAYMENT" => "GOVERNMENT_PAYMENT"
-          case "LOAN_DISBURSEMENT" => "LOAN_DISBURSEMENT"
-          case "LOAN_REPAYMENT" => "LOAN_REPAYMENT"
-          case "AGENT_FLOAT_TRANSFER" => "AGENT_FLOAT_TRANSFER"
-          case "COMMISSION" => "COMMISSION"
-          case "SHARE_PURCHASE" => "SHARE_PURCHASE"
-          case "SHARE_DIVIDEND" => "SHARE_DIVIDEND"
-          case "SAVINGS_CONTRIBUTION" => "SAVINGS_CONTRIBUTION"
-          case "SAVINGS_WITHDRAWAL" => "SAVINGS_WITHDRAWAL"
-          case "LOAN_PENALTY" => "LOAN_PENALTY"
-          case "WELFARE_CONTRIBUTION" => "WELFARE_CONTRIBUTION"
-          case "WELFARE_PAYOUT" => "WELFARE_PAYOUT"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given transactionTypeCodec: JsonValueCodec[TransactionType] = _root_.account.information.EnumCodec.withUnknownCase(
+    TransactionType.values,
+    TransactionType.`unknown_default_open_api`,
+    "TRANSFER",
+    "PAYMENT",
+    "DEPOSIT",
+    "WITHDRAWAL",
+    "FEE",
+    "INTEREST_CREDIT",
+    "INTEREST_DEBIT",
+    "REVERSAL",
+    "STANDING_ORDER",
+    "DIRECT_DEBIT",
+    "P2P_TRANSFER",
+    "MERCHANT_PAYMENT",
+    "BILL_PAYMENT",
+    "AIRTIME_PURCHASE",
+    "CASH_IN",
+    "CASH_OUT",
+    "BANK_TRANSFER_IN",
+    "BANK_TRANSFER_OUT",
+    "INTERNATIONAL_REMITTANCE",
+    "GOVERNMENT_PAYMENT",
+    "LOAN_DISBURSEMENT",
+    "LOAN_REPAYMENT",
+    "AGENT_FLOAT_TRANSFER",
+    "COMMISSION",
+    "SHARE_PURCHASE",
+    "SHARE_DIVIDEND",
+    "SAVINGS_CONTRIBUTION",
+    "SAVINGS_WITHDRAWAL",
+    "LOAN_PENALTY",
+    "WELFARE_CONTRIBUTION",
+    "WELFARE_PAYOUT",
+    "unknown_default_open_api",
+  )
 end TransactionType
 

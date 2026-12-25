@@ -34,5 +34,5 @@ case class PaymentResponseData(
   @named("StatusReason") statusReason: Option[StatusReason] = scala.None
 )
 
-object PaymentResponseDataEnums:
-end PaymentResponseDataEnums
+object PaymentResponseData:
+end PaymentResponseData

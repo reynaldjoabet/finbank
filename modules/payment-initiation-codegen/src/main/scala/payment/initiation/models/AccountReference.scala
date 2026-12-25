@@ -22,5 +22,5 @@ case class AccountReference(
   @named("InstitutionFSPId") institutionFSPId: Option[String] = scala.None
 )
 
-object AccountReferenceEnums:
-end AccountReferenceEnums
+object AccountReference:
+end AccountReference

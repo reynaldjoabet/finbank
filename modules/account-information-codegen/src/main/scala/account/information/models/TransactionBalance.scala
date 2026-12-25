@@ -24,5 +24,5 @@ case class TransactionBalance(
   @named("Type") `type`: Option[BalanceType] = scala.None
 )
 
-object TransactionBalanceEnums:
-end TransactionBalanceEnums
+object TransactionBalance:
+end TransactionBalance

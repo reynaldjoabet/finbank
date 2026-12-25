@@ -18,26 +18,25 @@ case class Beneficiary(
   @named("AccountId") accountId: String,
   @named("CreditorAccount") creditorAccount: CreditorAccount,
   @named("Reference") reference: Option[String] = scala.None,
-  @named("BeneficiaryType") beneficiaryType: Option[BeneficiaryEnums.BeneficiaryType] = scala.None
+  @named("BeneficiaryType") beneficiaryType: Option[Beneficiary.BeneficiaryType] = scala.None
 )
 
-object BeneficiaryEnums:
+object Beneficiary:
   enum BeneficiaryType:
     case `INDIVIDUAL`
     case `BUSINESS`
     case `GOVERNMENT`
+    case `unknown_default_open_api`
 
   object BeneficiaryType:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given beneficiaryTypeCodec: JsonValueCodec[BeneficiaryType] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "INDIVIDUAL" => "INDIVIDUAL"
-            case "BUSINESS" => "BUSINESS"
-            case "GOVERNMENT" => "GOVERNMENT"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end BeneficiaryEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given beneficiaryTypeCodec: JsonValueCodec[BeneficiaryType] = _root_.account.information.EnumCodec.withUnknownCase(
+      BeneficiaryType.values,
+      BeneficiaryType.`unknown_default_open_api`,
+      "INDIVIDUAL",
+      "BUSINESS",
+      "GOVERNMENT",
+      "unknown_default_open_api",
+    )
+end Beneficiary

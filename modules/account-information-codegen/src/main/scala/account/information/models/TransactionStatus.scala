@@ -17,18 +17,17 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.named
 enum TransactionStatus:
   case `BOOKED`
   case `PENDING`
+  case `unknown_default_open_api`
 
 object TransactionStatus:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given transactionStatusCodec: JsonValueCodec[TransactionStatus] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "BOOKED" => "BOOKED"
-          case "PENDING" => "PENDING"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given transactionStatusCodec: JsonValueCodec[TransactionStatus] = _root_.account.information.EnumCodec.withUnknownCase(
+    TransactionStatus.values,
+    TransactionStatus.`unknown_default_open_api`,
+    "BOOKED",
+    "PENDING",
+    "unknown_default_open_api",
+  )
 end TransactionStatus
 

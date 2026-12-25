@@ -16,56 +16,54 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.named
 
 case class EventNotification(
   @named("notificationId") notificationId: String,
-  @named("eventType") eventType: EventNotificationEnums.EventType,
+  @named("eventType") eventType: EventNotification.EventType,
   @named("eventDateTime") eventDateTime: OffsetDateTime,
   @named("consentId") consentId: String,
-  @named("resourceType") resourceType: EventNotificationEnums.ResourceType,
+  @named("resourceType") resourceType: EventNotification.ResourceType,
   @named("resourceId") resourceId: Option[String] = scala.None,
   @named("accountId") accountId: Option[String] = scala.None,
   @named("links") links: Option[EventNotificationLinks] = scala.None
 )
 
-object EventNotificationEnums:
+object EventNotification:
   enum EventType:
     case `AccountBalanceChanged`
     case `AccountTransactionBooked`
     case `AccountStatusChanged`
     case `ConsentExpired`
     case `ConsentRevoked`
+    case `unknown_default_open_api`
 
   object EventType:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given eventTypeCodec: JsonValueCodec[EventType] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "AccountBalanceChanged" => "AccountBalanceChanged"
-            case "AccountTransactionBooked" => "AccountTransactionBooked"
-            case "AccountStatusChanged" => "AccountStatusChanged"
-            case "ConsentExpired" => "ConsentExpired"
-            case "ConsentRevoked" => "ConsentRevoked"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given eventTypeCodec: JsonValueCodec[EventType] = _root_.account.information.EnumCodec.withUnknownCase(
+      EventType.values,
+      EventType.`unknown_default_open_api`,
+      "AccountBalanceChanged",
+      "AccountTransactionBooked",
+      "AccountStatusChanged",
+      "ConsentExpired",
+      "ConsentRevoked",
+      "unknown_default_open_api",
+    )
   enum ResourceType:
     case `account`
     case `transaction`
     case `balance`
     case `consent`
+    case `unknown_default_open_api`
 
   object ResourceType:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given resourceTypeCodec: JsonValueCodec[ResourceType] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "account" => "account"
-            case "transaction" => "transaction"
-            case "balance" => "balance"
-            case "consent" => "consent"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end EventNotificationEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given resourceTypeCodec: JsonValueCodec[ResourceType] = _root_.account.information.EnumCodec.withUnknownCase(
+      ResourceType.values,
+      ResourceType.`unknown_default_open_api`,
+      "account",
+      "transaction",
+      "balance",
+      "consent",
+      "unknown_default_open_api",
+    )
+end EventNotification

@@ -19,20 +19,19 @@ enum AccountStatus:
   case `DORMANT`
   case `CLOSED`
   case `SUSPENDED`
+  case `unknown_default_open_api`
 
 object AccountStatus:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given accountStatusCodec: JsonValueCodec[AccountStatus] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "ACTIVE" => "ACTIVE"
-          case "DORMANT" => "DORMANT"
-          case "CLOSED" => "CLOSED"
-          case "SUSPENDED" => "SUSPENDED"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given accountStatusCodec: JsonValueCodec[AccountStatus] = _root_.account.information.EnumCodec.withUnknownCase(
+    AccountStatus.values,
+    AccountStatus.`unknown_default_open_api`,
+    "ACTIVE",
+    "DORMANT",
+    "CLOSED",
+    "SUSPENDED",
+    "unknown_default_open_api",
+  )
 end AccountStatus
 

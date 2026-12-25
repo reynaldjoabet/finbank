@@ -24,5 +24,5 @@ case class BulkPaymentResponseData(
   @named("BatchReference") batchReference: Option[String] = scala.None
 )
 
-object BulkPaymentResponseDataEnums:
-end BulkPaymentResponseDataEnums
+object BulkPaymentResponseData:
+end BulkPaymentResponseData

@@ -34,5 +34,5 @@ case class PaymentConsentResponseData(
   @named("ExchangeRateInformation") exchangeRateInformation: Option[PaymentConsentResponseDataExchangeRateInformation] = scala.None
 )
 
-object PaymentConsentResponseDataEnums:
-end PaymentConsentResponseDataEnums
+object PaymentConsentResponseData:
+end PaymentConsentResponseData

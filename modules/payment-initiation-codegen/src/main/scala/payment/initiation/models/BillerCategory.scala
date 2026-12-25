@@ -25,26 +25,25 @@ enum BillerCategory:
   case `GOVERNMENT`
   case `TELECOM`
   case `OTHER`
+  case `unknown_default_open_api`
 
 object BillerCategory:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given billerCategoryCodec: JsonValueCodec[BillerCategory] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "ELECTRICITY" => "ELECTRICITY"
-          case "WATER" => "WATER"
-          case "TAX" => "TAX"
-          case "TELEVISION" => "TELEVISION"
-          case "INTERNET" => "INTERNET"
-          case "INSURANCE" => "INSURANCE"
-          case "EDUCATION" => "EDUCATION"
-          case "GOVERNMENT" => "GOVERNMENT"
-          case "TELECOM" => "TELECOM"
-          case "OTHER" => "OTHER"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given billerCategoryCodec: JsonValueCodec[BillerCategory] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+    BillerCategory.values,
+    BillerCategory.`unknown_default_open_api`,
+    "ELECTRICITY",
+    "WATER",
+    "TAX",
+    "TELEVISION",
+    "INTERNET",
+    "INSURANCE",
+    "EDUCATION",
+    "GOVERNMENT",
+    "TELECOM",
+    "OTHER",
+    "unknown_default_open_api",
+  )
 end BillerCategory
 

@@ -23,5 +23,5 @@ case class Charge(
   @named("Estimated") estimated: Option[Boolean] = scala.None
 )
 
-object ChargeEnums:
-end ChargeEnums
+object Charge:
+end Charge

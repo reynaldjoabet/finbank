@@ -21,22 +21,21 @@ enum StandingOrderFrequency:
   case `QUARTERLY`
   case `SEMI_ANNUALLY`
   case `ANNUALLY`
+  case `unknown_default_open_api`
 
 object StandingOrderFrequency:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given standingOrderFrequencyCodec: JsonValueCodec[StandingOrderFrequency] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "WEEKLY" => "WEEKLY"
-          case "FORTNIGHTLY" => "FORTNIGHTLY"
-          case "MONTHLY" => "MONTHLY"
-          case "QUARTERLY" => "QUARTERLY"
-          case "SEMI_ANNUALLY" => "SEMI_ANNUALLY"
-          case "ANNUALLY" => "ANNUALLY"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given standingOrderFrequencyCodec: JsonValueCodec[StandingOrderFrequency] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+    StandingOrderFrequency.values,
+    StandingOrderFrequency.`unknown_default_open_api`,
+    "WEEKLY",
+    "FORTNIGHTLY",
+    "MONTHLY",
+    "QUARTERLY",
+    "SEMI_ANNUALLY",
+    "ANNUALLY",
+    "unknown_default_open_api",
+  )
 end StandingOrderFrequency
 

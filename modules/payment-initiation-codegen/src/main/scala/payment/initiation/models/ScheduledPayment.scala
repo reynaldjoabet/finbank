@@ -18,7 +18,7 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.named
 case class ScheduledPayment(
   @named("ScheduledPaymentId") scheduledPaymentId: String,
   @named("ConsentId") consentId: String,
-  @named("Status") status: ScheduledPaymentEnums.Status,
+  @named("Status") status: ScheduledPayment.Status,
   @named("PaymentType") paymentType: PaymentType,
   @named("InstructedAmount") instructedAmount: Amount,
   @named("RequestedExecutionDateTime") requestedExecutionDateTime: Option[OffsetDateTime] = scala.None,
@@ -30,25 +30,24 @@ case class ScheduledPayment(
   @named("ExecutionsRemaining") executionsRemaining: Option[Int] = scala.None
 )
 
-object ScheduledPaymentEnums:
+object ScheduledPayment:
   enum Status:
     case `SCHEDULED`
     case `EXECUTED`
     case `CANCELLED`
     case `FAILED`
+    case `unknown_default_open_api`
 
   object Status:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given statusCodec: JsonValueCodec[Status] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "SCHEDULED" => "SCHEDULED"
-            case "EXECUTED" => "EXECUTED"
-            case "CANCELLED" => "CANCELLED"
-            case "FAILED" => "FAILED"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end ScheduledPaymentEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given statusCodec: JsonValueCodec[Status] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+      Status.values,
+      Status.`unknown_default_open_api`,
+      "SCHEDULED",
+      "EXECUTED",
+      "CANCELLED",
+      "FAILED",
+      "unknown_default_open_api",
+    )
+end ScheduledPayment

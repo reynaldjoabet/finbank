@@ -19,23 +19,23 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.named
    */
 case class LoanSummary(
   @named("LoanId") loanId: Option[String] = scala.None,
-  @named("LoanType") loanType: Option[LoanSummaryEnums.LoanType] = scala.None,
+  @named("LoanType") loanType: Option[LoanSummary.LoanType] = scala.None,
   @named("DisbursementDate") disbursementDate: Option[OffsetDateTime] = scala.None,
   @named("MaturityDate") maturityDate: Option[OffsetDateTime] = scala.None,
   @named("Principal") principal: Option[Amount] = scala.None,
   @named("OutstandingBalance") outstandingBalance: Option[Amount] = scala.None,
   @named("InterestRate") interestRate: Option[String] = scala.None,
-  @named("InterestType") interestType: Option[LoanSummaryEnums.InterestType] = scala.None,
+  @named("InterestType") interestType: Option[LoanSummary.InterestType] = scala.None,
   @named("MonthlyInstalment") monthlyInstalment: Option[Amount] = scala.None,
   @named("NextPaymentDate") nextPaymentDate: Option[OffsetDateTime] = scala.None,
-  @named("ArrearsStatus") arrearsStatus: Option[LoanSummaryEnums.ArrearsStatus] = scala.None,
+  @named("ArrearsStatus") arrearsStatus: Option[LoanSummary.ArrearsStatus] = scala.None,
   @named("ArrearsAmount") arrearsAmount: Option[Amount] = scala.None,
   @named("DaysPastDue") daysPastDue: Option[Int] = scala.None,
   @named("Collateral") collateral: Option[String] = scala.None,
   @named("Guarantors") guarantors: Option[Int] = scala.None
 )
 
-object LoanSummaryEnums:
+object LoanSummary:
   enum LoanType:
     case `PERSONAL`
     case `BUSINESS`
@@ -43,59 +43,56 @@ object LoanSummaryEnums:
     case `MICRO`
     case `AGRICULTURAL`
     case `EMERGENCY`
+    case `unknown_default_open_api`
 
   object LoanType:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given loanTypeCodec: JsonValueCodec[LoanType] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "PERSONAL" => "PERSONAL"
-            case "BUSINESS" => "BUSINESS"
-            case "MORTGAGE" => "MORTGAGE"
-            case "MICRO" => "MICRO"
-            case "AGRICULTURAL" => "AGRICULTURAL"
-            case "EMERGENCY" => "EMERGENCY"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given loanTypeCodec: JsonValueCodec[LoanType] = _root_.account.information.EnumCodec.withUnknownCase(
+      LoanType.values,
+      LoanType.`unknown_default_open_api`,
+      "PERSONAL",
+      "BUSINESS",
+      "MORTGAGE",
+      "MICRO",
+      "AGRICULTURAL",
+      "EMERGENCY",
+      "unknown_default_open_api",
+    )
   enum InterestType:
     case `FLAT`
     case `REDUCING_BALANCE`
+    case `unknown_default_open_api`
 
   object InterestType:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given interestTypeCodec: JsonValueCodec[InterestType] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "FLAT" => "FLAT"
-            case "REDUCING_BALANCE" => "REDUCING_BALANCE"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given interestTypeCodec: JsonValueCodec[InterestType] = _root_.account.information.EnumCodec.withUnknownCase(
+      InterestType.values,
+      InterestType.`unknown_default_open_api`,
+      "FLAT",
+      "REDUCING_BALANCE",
+      "unknown_default_open_api",
+    )
   enum ArrearsStatus:
     case `CURRENT`
     case `WATCH`
     case `SUBSTANDARD`
     case `DOUBTFUL`
     case `LOSS`
+    case `unknown_default_open_api`
 
   object ArrearsStatus:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given arrearsStatusCodec: JsonValueCodec[ArrearsStatus] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "CURRENT" => "CURRENT"
-            case "WATCH" => "WATCH"
-            case "SUBSTANDARD" => "SUBSTANDARD"
-            case "DOUBTFUL" => "DOUBTFUL"
-            case "LOSS" => "LOSS"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end LoanSummaryEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given arrearsStatusCodec: JsonValueCodec[ArrearsStatus] = _root_.account.information.EnumCodec.withUnknownCase(
+      ArrearsStatus.values,
+      ArrearsStatus.`unknown_default_open_api`,
+      "CURRENT",
+      "WATCH",
+      "SUBSTANDARD",
+      "DOUBTFUL",
+      "LOSS",
+      "unknown_default_open_api",
+    )
+end LoanSummary

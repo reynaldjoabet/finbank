@@ -19,13 +19,10 @@ import account.information.models.ErrorResponse
 import java.time.OffsetDateTime
 import java.util.UUID
 import account.information.JsonSupport.{*, given}
-import account.information.FormSerializable
-import account.information.FormStyleFormat
-import account.information.HeaderSerializable
+import account.information.ParamEncoding
+import account.information.ParamSerializer
 import account.information.ApiKeyLocation
-import account.information.PathStyleFormat
-import account.information.PathSerializable
-import account.information.CookieSerializable
+import account.information.ParamStyle
 import account.information.Helpers.*
 import sttp.client4.jsoniter.*
 import sttp.client4.*
@@ -82,17 +79,16 @@ case class Accounts[Auth <: account.information.Authorization] private (baseUrl:
    * @param xFapiCustomerIpAddress PSU's IP address if the request is PSU-initiated. Not applicable for USSD.
    */
   def getAccount(accountId: String, xUofsConsentId: String, xFapiInteractionId: UUID, xFapiAuthDate: Option[OffsetDateTime] = scala.None, xFapiCustomerIpAddress: Option[String] = scala.None)(using Auth <:< account.information.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], AccountDetailResponse]] =
-    val accountIdPathParam = PathSerializable.serialize("accountId", accountId, PathStyleFormat.SIMPLE, false)
+    val accountIdPathParam = ParamEncoding.path("accountId", accountId, ParamStyle.SIMPLE, false)
     val requestURL =
-      uri"$baseUrl/accounts/${accountIdPathParam}"
+      ParamEncoding.url(baseUrl, "accounts", accountIdPathParam)
 
     basicRequest
       .method(Method.GET, requestURL)
-      .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-uofs-consent-id", xUofsConsentId, false))
-      .headers(HeaderSerializable.serialize("x-fapi-auth-date", xFapiAuthDate, false))
-      .headers(HeaderSerializable.serialize("x-fapi-customer-ip-address", xFapiCustomerIpAddress, false))
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-uofs-consent-id", xUofsConsentId, false))
+      .headers(ParamEncoding.header("x-fapi-auth-date", xFapiAuthDate, false))
+      .headers(ParamEncoding.header("x-fapi-customer-ip-address", xFapiCustomerIpAddress, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
       .auth(authConfig)
       .response(asJson[AccountDetailResponse])
 
@@ -124,22 +120,38 @@ case class Accounts[Auth <: account.information.Authorization] private (baseUrl:
    * @param cursor Opaque pagination cursor from a previous response
    * @param pageSize Number of items per page
    */
-  def getAccounts(xUofsConsentId: String, xFapiInteractionId: UUID, xFapiAuthDate: Option[OffsetDateTime] = scala.None, xFapiCustomerIpAddress: Option[String] = scala.None, xUofsPsuDeviceType: Option[String] = scala.None, accountType: Option[AccountType] = scala.None, cursor: Option[String] = scala.None, pageSize: Option[Int] = scala.None)(using Auth <:< account.information.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], AccountListResponse]] =
+  def getAccounts(xUofsConsentId: String, xFapiInteractionId: UUID, xFapiAuthDate: Option[OffsetDateTime] = scala.None, xFapiCustomerIpAddress: Option[String] = scala.None, xUofsPsuDeviceType: Option[GetAccountsEnums.XUofsPsuDeviceType] = scala.None, accountType: Option[AccountType] = scala.None, cursor: Option[String] = scala.None, pageSize: Option[Int] = scala.None)(using Auth <:< account.information.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], AccountListResponse]] =
     val requestURL =
-      uri"$baseUrl/accounts"
-        .addParams(FormSerializable.serialize("accountType", accountType, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("cursor", cursor, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("pageSize", pageSize, FormStyleFormat.FORM, true)*)
+      ParamEncoding.url(baseUrl, "accounts")
+        .addQuerySegments(ParamEncoding.query("accountType", accountType, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("cursor", cursor, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("pageSize", pageSize, ParamStyle.FORM, true))
 
     basicRequest
       .method(Method.GET, requestURL)
-      .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-uofs-consent-id", xUofsConsentId, false))
-      .headers(HeaderSerializable.serialize("x-fapi-auth-date", xFapiAuthDate, false))
-      .headers(HeaderSerializable.serialize("x-fapi-customer-ip-address", xFapiCustomerIpAddress, false))
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
-      .headers(HeaderSerializable.serialize("x-uofs-psu-device-type", xUofsPsuDeviceType, false))
+      .headers(ParamEncoding.header("x-uofs-consent-id", xUofsConsentId, false))
+      .headers(ParamEncoding.header("x-fapi-auth-date", xFapiAuthDate, false))
+      .headers(ParamEncoding.header("x-fapi-customer-ip-address", xFapiCustomerIpAddress, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-uofs-psu-device-type", xUofsPsuDeviceType, false))
       .auth(authConfig)
       .response(asJson[AccountListResponse])
 
 end Accounts
+
+/** Inline enum parameters of getAccounts. */
+object GetAccountsEnums:
+  enum XUofsPsuDeviceType:
+    case `SMARTPHONE`
+    case `FEATURE_PHONE`
+    case `WEB`
+
+  object XUofsPsuDeviceType:
+    import com.github.plokhotnyuk.jsoniter_scala.core.*
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given xUofsPsuDeviceTypeCodec: JsonValueCodec[XUofsPsuDeviceType] = _root_.account.information.EnumCodec(
+      XUofsPsuDeviceType.values,
+      "SMARTPHONE",
+      "FEATURE_PHONE",
+      "WEB",
+    )

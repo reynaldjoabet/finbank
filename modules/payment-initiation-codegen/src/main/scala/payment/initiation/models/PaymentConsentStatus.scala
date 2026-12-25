@@ -20,21 +20,20 @@ enum PaymentConsentStatus:
   case `REJECTED`
   case `CONSUMED`
   case `EXPIRED`
+  case `unknown_default_open_api`
 
 object PaymentConsentStatus:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given paymentConsentStatusCodec: JsonValueCodec[PaymentConsentStatus] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "PENDING" => "PENDING"
-          case "AUTHORISED" => "AUTHORISED"
-          case "REJECTED" => "REJECTED"
-          case "CONSUMED" => "CONSUMED"
-          case "EXPIRED" => "EXPIRED"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given paymentConsentStatusCodec: JsonValueCodec[PaymentConsentStatus] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+    PaymentConsentStatus.values,
+    PaymentConsentStatus.`unknown_default_open_api`,
+    "PENDING",
+    "AUTHORISED",
+    "REJECTED",
+    "CONSUMED",
+    "EXPIRED",
+    "unknown_default_open_api",
+  )
 end PaymentConsentStatus
 

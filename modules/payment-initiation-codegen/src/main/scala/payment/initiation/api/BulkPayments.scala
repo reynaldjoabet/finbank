@@ -21,13 +21,10 @@ import payment.initiation.models.PaymentStatus.*
 import payment.initiation.models.PaymentStatus
 import java.util.UUID
 import payment.initiation.JsonSupport.{*, given}
-import payment.initiation.FormSerializable
-import payment.initiation.FormStyleFormat
-import payment.initiation.HeaderSerializable
+import payment.initiation.ParamEncoding
+import payment.initiation.ParamSerializer
 import payment.initiation.ApiKeyLocation
-import payment.initiation.PathStyleFormat
-import payment.initiation.PathSerializable
-import payment.initiation.CookieSerializable
+import payment.initiation.ParamStyle
 import payment.initiation.Helpers.*
 import sttp.client4.jsoniter.*
 import sttp.client4.*
@@ -80,14 +77,14 @@ case class BulkPayments[Auth <: payment.initiation.Authorization] private (baseU
    */
   def createBulkPayment(xFapiInteractionId: UUID, xIdempotencyKey: UUID, xUofsConsentId: String, bulkPaymentExecutionRequest: BulkPaymentExecutionRequest)(using Auth <:< payment.initiation.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], BulkPaymentResponse]] =
     val requestURL =
-      uri"$baseUrl/bulk-payments"
+      ParamEncoding.url(baseUrl, "bulk-payments")
 
     basicRequest
       .method(Method.POST, requestURL)
       .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
-      .headers(HeaderSerializable.serialize("x-idempotency-key", xIdempotencyKey, false))
-      .headers(HeaderSerializable.serialize("x-uofs-consent-id", xUofsConsentId, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-idempotency-key", xIdempotencyKey, false))
+      .headers(ParamEncoding.header("x-uofs-consent-id", xUofsConsentId, false))
       .auth(authConfig)
       .body(asJson(bulkPaymentExecutionRequest))
       .response(asJson[BulkPaymentResponse])
@@ -114,13 +111,13 @@ case class BulkPayments[Auth <: payment.initiation.Authorization] private (baseU
    */
   def createBulkPaymentConsent(xFapiInteractionId: UUID, xIdempotencyKey: UUID, bulkPaymentConsentRequest: BulkPaymentConsentRequest)(using Auth <:< payment.initiation.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], BulkPaymentConsentResponse]] =
     val requestURL =
-      uri"$baseUrl/bulk-payment-consents"
+      ParamEncoding.url(baseUrl, "bulk-payment-consents")
 
     basicRequest
       .method(Method.POST, requestURL)
       .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
-      .headers(HeaderSerializable.serialize("x-idempotency-key", xIdempotencyKey, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-idempotency-key", xIdempotencyKey, false))
       .auth(authConfig)
       .body(asJson(bulkPaymentConsentRequest))
       .response(asJson[BulkPaymentConsentResponse])
@@ -145,15 +142,14 @@ case class BulkPayments[Auth <: payment.initiation.Authorization] private (baseU
    * @param xUofsConsentId Consent artefact ID authorising this request
    */
   def getBulkPayment(bulkPaymentId: String, xFapiInteractionId: UUID, xUofsConsentId: String)(using Auth <:< payment.initiation.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], BulkPaymentResponse]] =
-    val bulkPaymentIdPathParam = PathSerializable.serialize("bulkPaymentId", bulkPaymentId, PathStyleFormat.SIMPLE, false)
+    val bulkPaymentIdPathParam = ParamEncoding.path("bulkPaymentId", bulkPaymentId, ParamStyle.SIMPLE, false)
     val requestURL =
-      uri"$baseUrl/bulk-payments/${bulkPaymentIdPathParam}"
+      ParamEncoding.url(baseUrl, "bulk-payments", bulkPaymentIdPathParam)
 
     basicRequest
       .method(Method.GET, requestURL)
-      .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
-      .headers(HeaderSerializable.serialize("x-uofs-consent-id", xUofsConsentId, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-uofs-consent-id", xUofsConsentId, false))
       .auth(authConfig)
       .response(asJson[BulkPaymentResponse])
 
@@ -180,18 +176,17 @@ case class BulkPayments[Auth <: payment.initiation.Authorization] private (baseU
    * @param pageSize 
    */
   def getBulkPaymentItems(bulkPaymentId: String, xFapiInteractionId: UUID, xUofsConsentId: String, status: Option[PaymentStatus] = scala.None, cursor: Option[String] = scala.None, pageSize: Option[Int] = scala.None)(using Auth <:< payment.initiation.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], BulkPaymentItemListResponse]] =
-    val bulkPaymentIdPathParam = PathSerializable.serialize("bulkPaymentId", bulkPaymentId, PathStyleFormat.SIMPLE, false)
+    val bulkPaymentIdPathParam = ParamEncoding.path("bulkPaymentId", bulkPaymentId, ParamStyle.SIMPLE, false)
     val requestURL =
-      uri"$baseUrl/bulk-payments/${bulkPaymentIdPathParam}/payments"
-        .addParams(FormSerializable.serialize("status", status, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("cursor", cursor, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("pageSize", pageSize, FormStyleFormat.FORM, true)*)
+      ParamEncoding.url(baseUrl, "bulk-payments", bulkPaymentIdPathParam, "payments")
+        .addQuerySegments(ParamEncoding.query("status", status, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("cursor", cursor, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("pageSize", pageSize, ParamStyle.FORM, true))
 
     basicRequest
       .method(Method.GET, requestURL)
-      .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
-      .headers(HeaderSerializable.serialize("x-uofs-consent-id", xUofsConsentId, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-uofs-consent-id", xUofsConsentId, false))
       .auth(authConfig)
       .response(asJson[BulkPaymentItemListResponse])
 

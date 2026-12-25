@@ -17,7 +17,7 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.named
 case class DirectDebit(
   @named("DirectDebitId") directDebitId: String,
   @named("AccountId") accountId: String,
-  @named("Status") status: DirectDebitEnums.Status,
+  @named("Status") status: DirectDebit.Status,
   /* Unique mandate reference */
   @named("MandateIdentification") mandateIdentification: String,
   /* Name of the direct debit originator */
@@ -27,21 +27,20 @@ case class DirectDebit(
   @named("PreviousPaymentAmount") previousPaymentAmount: Option[Amount] = scala.None
 )
 
-object DirectDebitEnums:
+object DirectDebit:
   enum Status:
     case `ACTIVE`
     case `INACTIVE`
+    case `unknown_default_open_api`
 
   object Status:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given statusCodec: JsonValueCodec[Status] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "ACTIVE" => "ACTIVE"
-            case "INACTIVE" => "INACTIVE"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end DirectDebitEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given statusCodec: JsonValueCodec[Status] = _root_.account.information.EnumCodec.withUnknownCase(
+      Status.values,
+      Status.`unknown_default_open_api`,
+      "ACTIVE",
+      "INACTIVE",
+      "unknown_default_open_api",
+    )
+end DirectDebit

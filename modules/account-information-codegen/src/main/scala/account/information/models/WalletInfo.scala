@@ -18,10 +18,10 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.named
    * Mobile money wallet details. Included when WALLET_INFO consent category is authorised.
    */
 case class WalletInfo(
-  @named("WalletType") walletType: Option[WalletInfoEnums.WalletType] = scala.None,
+  @named("WalletType") walletType: Option[WalletInfo.WalletType] = scala.None,
   @named("LinkedMSISDN") linkedMSISDN: Option[String] = scala.None,
-  @named("AccountTier") accountTier: Option[WalletInfoEnums.AccountTier] = scala.None,
-  @named("KYCLevel") kYCLevel: Option[WalletInfoEnums.KYCLevel] = scala.None,
+  @named("AccountTier") accountTier: Option[WalletInfo.AccountTier] = scala.None,
+  @named("KYCLevel") kYCLevel: Option[WalletInfo.KYCLevel] = scala.None,
   @named("KYCVerificationDate") kYCVerificationDate: Option[OffsetDateTime] = scala.None,
   @named("DailyTransactionLimit") dailyTransactionLimit: Option[Amount] = scala.None,
   @named("MaximumBalance") maximumBalance: Option[Amount] = scala.None,
@@ -29,61 +29,58 @@ case class WalletInfo(
   @named("VirtualCard") virtualCard: Option[WalletInfoVirtualCard] = scala.None
 )
 
-object WalletInfoEnums:
+object WalletInfo:
   enum WalletType:
     case `PERSONAL`
     case `AGENT`
     case `MERCHANT`
     case `CORPORATE`
+    case `unknown_default_open_api`
 
   object WalletType:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given walletTypeCodec: JsonValueCodec[WalletType] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "PERSONAL" => "PERSONAL"
-            case "AGENT" => "AGENT"
-            case "MERCHANT" => "MERCHANT"
-            case "CORPORATE" => "CORPORATE"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given walletTypeCodec: JsonValueCodec[WalletType] = _root_.account.information.EnumCodec.withUnknownCase(
+      WalletType.values,
+      WalletType.`unknown_default_open_api`,
+      "PERSONAL",
+      "AGENT",
+      "MERCHANT",
+      "CORPORATE",
+      "unknown_default_open_api",
+    )
   enum AccountTier:
     case `BASIC`
     case `ENHANCED`
     case `CORPORATE`
+    case `unknown_default_open_api`
 
   object AccountTier:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given accountTierCodec: JsonValueCodec[AccountTier] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "BASIC" => "BASIC"
-            case "ENHANCED" => "ENHANCED"
-            case "CORPORATE" => "CORPORATE"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given accountTierCodec: JsonValueCodec[AccountTier] = _root_.account.information.EnumCodec.withUnknownCase(
+      AccountTier.values,
+      AccountTier.`unknown_default_open_api`,
+      "BASIC",
+      "ENHANCED",
+      "CORPORATE",
+      "unknown_default_open_api",
+    )
   enum KYCLevel:
     case `MINIMAL`
     case `BASIC`
     case `FULL`
+    case `unknown_default_open_api`
 
   object KYCLevel:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given kYCLevelCodec: JsonValueCodec[KYCLevel] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "MINIMAL" => "MINIMAL"
-            case "BASIC" => "BASIC"
-            case "FULL" => "FULL"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end WalletInfoEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given kYCLevelCodec: JsonValueCodec[KYCLevel] = _root_.account.information.EnumCodec.withUnknownCase(
+      KYCLevel.values,
+      KYCLevel.`unknown_default_open_api`,
+      "MINIMAL",
+      "BASIC",
+      "FULL",
+      "unknown_default_open_api",
+    )
+end WalletInfo

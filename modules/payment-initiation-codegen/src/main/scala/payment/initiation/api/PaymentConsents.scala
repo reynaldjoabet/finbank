@@ -16,13 +16,10 @@ import payment.initiation.models.PaymentConsentRequest
 import payment.initiation.models.PaymentConsentResponse
 import java.util.UUID
 import payment.initiation.JsonSupport.{*, given}
-import payment.initiation.FormSerializable
-import payment.initiation.FormStyleFormat
-import payment.initiation.HeaderSerializable
+import payment.initiation.ParamEncoding
+import payment.initiation.ParamSerializer
 import payment.initiation.ApiKeyLocation
-import payment.initiation.PathStyleFormat
-import payment.initiation.PathSerializable
-import payment.initiation.CookieSerializable
+import payment.initiation.ParamStyle
 import payment.initiation.Helpers.*
 import sttp.client4.jsoniter.*
 import sttp.client4.*
@@ -69,14 +66,13 @@ case class PaymentConsents[Auth <: payment.initiation.Authorization] private (ba
    * @param xFapiInteractionId Unique interaction identifier (UUID)
    */
   def cancelPaymentConsent(consentId: String, xFapiInteractionId: UUID)(using Auth <:< payment.initiation.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], Unit]] =
-    val consentIdPathParam = PathSerializable.serialize("consentId", consentId, PathStyleFormat.SIMPLE, false)
+    val consentIdPathParam = ParamEncoding.path("consentId", consentId, ParamStyle.SIMPLE, false)
     val requestURL =
-      uri"$baseUrl/payment-consents/${consentIdPathParam}"
+      ParamEncoding.url(baseUrl, "payment-consents", consentIdPathParam)
 
     basicRequest
       .method(Method.DELETE, requestURL)
-      .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
       .auth(authConfig)
       .response(asString.mapWithMetadata(ResponseAs.deserializeRightWithError(_ => Right(()))))
 
@@ -105,13 +101,13 @@ case class PaymentConsents[Auth <: payment.initiation.Authorization] private (ba
    */
   def createPaymentConsent(xFapiInteractionId: UUID, xIdempotencyKey: UUID, paymentConsentRequest: PaymentConsentRequest)(using Auth <:< payment.initiation.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], PaymentConsentResponse]] =
     val requestURL =
-      uri"$baseUrl/payment-consents"
+      ParamEncoding.url(baseUrl, "payment-consents")
 
     basicRequest
       .method(Method.POST, requestURL)
       .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
-      .headers(HeaderSerializable.serialize("x-idempotency-key", xIdempotencyKey, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-idempotency-key", xIdempotencyKey, false))
       .auth(authConfig)
       .body(asJson(paymentConsentRequest))
       .response(asJson[PaymentConsentResponse])
@@ -135,14 +131,13 @@ case class PaymentConsents[Auth <: payment.initiation.Authorization] private (ba
    * @param xFapiInteractionId Unique interaction identifier (UUID)
    */
   def getPaymentConsent(consentId: String, xFapiInteractionId: UUID)(using Auth <:< payment.initiation.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], PaymentConsentResponse]] =
-    val consentIdPathParam = PathSerializable.serialize("consentId", consentId, PathStyleFormat.SIMPLE, false)
+    val consentIdPathParam = ParamEncoding.path("consentId", consentId, ParamStyle.SIMPLE, false)
     val requestURL =
-      uri"$baseUrl/payment-consents/${consentIdPathParam}"
+      ParamEncoding.url(baseUrl, "payment-consents", consentIdPathParam)
 
     basicRequest
       .method(Method.GET, requestURL)
-      .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
       .auth(authConfig)
       .response(asJson[PaymentConsentResponse])
 

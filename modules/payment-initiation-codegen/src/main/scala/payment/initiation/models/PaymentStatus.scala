@@ -22,23 +22,22 @@ enum PaymentStatus:
   case `ACCEPTED_SETTLEMENT_COMPLETED`
   case `ACCEPTED_CREDIT_SETTLEMENT_COMPLETED`
   case `CANCELLED`
+  case `unknown_default_open_api`
 
 object PaymentStatus:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given paymentStatusCodec: JsonValueCodec[PaymentStatus] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "PENDING" => "PENDING"
-          case "AUTHORISED" => "AUTHORISED"
-          case "REJECTED" => "REJECTED"
-          case "ACCEPTED_SETTLEMENT_IN_PROCESS" => "ACCEPTED_SETTLEMENT_IN_PROCESS"
-          case "ACCEPTED_SETTLEMENT_COMPLETED" => "ACCEPTED_SETTLEMENT_COMPLETED"
-          case "ACCEPTED_CREDIT_SETTLEMENT_COMPLETED" => "ACCEPTED_CREDIT_SETTLEMENT_COMPLETED"
-          case "CANCELLED" => "CANCELLED"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given paymentStatusCodec: JsonValueCodec[PaymentStatus] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+    PaymentStatus.values,
+    PaymentStatus.`unknown_default_open_api`,
+    "PENDING",
+    "AUTHORISED",
+    "REJECTED",
+    "ACCEPTED_SETTLEMENT_IN_PROCESS",
+    "ACCEPTED_SETTLEMENT_COMPLETED",
+    "ACCEPTED_CREDIT_SETTLEMENT_COMPLETED",
+    "CANCELLED",
+    "unknown_default_open_api",
+  )
 end PaymentStatus
 

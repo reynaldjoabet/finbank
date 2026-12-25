@@ -31,32 +31,31 @@ enum AccountSubType:
   case `MORTGAGE`
   case `MICRO`
   case `PREPAID`
+  case `unknown_default_open_api`
 
 object AccountSubType:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given accountSubTypeCodec: JsonValueCodec[AccountSubType] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "INDIVIDUAL" => "INDIVIDUAL"
-          case "JOINT" => "JOINT"
-          case "CORPORATE" => "CORPORATE"
-          case "FIXED_DEPOSIT" => "FIXED_DEPOSIT"
-          case "PERSONAL" => "PERSONAL"
-          case "AGENT" => "AGENT"
-          case "MERCHANT" => "MERCHANT"
-          case "ORDINARY" => "ORDINARY"
-          case "FIXED" => "FIXED"
-          case "JUNIOR" => "JUNIOR"
-          case "PREFERENCE" => "PREFERENCE"
-          case "GROUP" => "GROUP"
-          case "BUSINESS" => "BUSINESS"
-          case "MORTGAGE" => "MORTGAGE"
-          case "MICRO" => "MICRO"
-          case "PREPAID" => "PREPAID"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given accountSubTypeCodec: JsonValueCodec[AccountSubType] = _root_.account.information.EnumCodec.withUnknownCase(
+    AccountSubType.values,
+    AccountSubType.`unknown_default_open_api`,
+    "INDIVIDUAL",
+    "JOINT",
+    "CORPORATE",
+    "FIXED_DEPOSIT",
+    "PERSONAL",
+    "AGENT",
+    "MERCHANT",
+    "ORDINARY",
+    "FIXED",
+    "JUNIOR",
+    "PREFERENCE",
+    "GROUP",
+    "BUSINESS",
+    "MORTGAGE",
+    "MICRO",
+    "PREPAID",
+    "unknown_default_open_api",
+  )
 end AccountSubType
 

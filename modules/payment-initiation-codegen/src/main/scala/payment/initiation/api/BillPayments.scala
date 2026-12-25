@@ -17,13 +17,10 @@ import payment.initiation.models.BillerDetailResponse
 import payment.initiation.models.BillerListResponse
 import payment.initiation.models.ErrorResponse
 import payment.initiation.JsonSupport.{*, given}
-import payment.initiation.FormSerializable
-import payment.initiation.FormStyleFormat
-import payment.initiation.HeaderSerializable
+import payment.initiation.ParamEncoding
+import payment.initiation.ParamSerializer
 import payment.initiation.ApiKeyLocation
-import payment.initiation.PathStyleFormat
-import payment.initiation.PathSerializable
-import payment.initiation.CookieSerializable
+import payment.initiation.ParamStyle
 import payment.initiation.Helpers.*
 import sttp.client4.jsoniter.*
 import sttp.client4.*
@@ -64,13 +61,12 @@ case class BillPayments[Auth <: payment.initiation.Authorization] private (baseU
    * @param billerId 
    */
   def getBiller(billerId: String): sttp.client4.Request[Either[ResponseException[String], BillerDetailResponse]] =
-    val billerIdPathParam = PathSerializable.serialize("billerId", billerId, PathStyleFormat.SIMPLE, false)
+    val billerIdPathParam = ParamEncoding.path("billerId", billerId, ParamStyle.SIMPLE, false)
     val requestURL =
-      uri"$baseUrl/billers/${billerIdPathParam}"
+      ParamEncoding.url(baseUrl, "billers", billerIdPathParam)
 
     basicRequest
       .method(Method.GET, requestURL)
-      .contentType("application/json")
       .response(asJson[BillerDetailResponse])
 
   /**
@@ -90,15 +86,14 @@ case class BillPayments[Auth <: payment.initiation.Authorization] private (baseU
    */
   def getBillers(category: Option[BillerCategory] = scala.None, search: Option[String] = scala.None, cursor: Option[String] = scala.None, pageSize: Option[Int] = scala.None): sttp.client4.Request[Either[ResponseException[String], BillerListResponse]] =
     val requestURL =
-      uri"$baseUrl/billers"
-        .addParams(FormSerializable.serialize("category", category, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("search", search, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("cursor", cursor, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("pageSize", pageSize, FormStyleFormat.FORM, true)*)
+      ParamEncoding.url(baseUrl, "billers")
+        .addQuerySegments(ParamEncoding.query("category", category, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("search", search, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("cursor", cursor, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("pageSize", pageSize, ParamStyle.FORM, true))
 
     basicRequest
       .method(Method.GET, requestURL)
-      .contentType("application/json")
       .response(asJson[BillerListResponse])
 
 end BillPayments

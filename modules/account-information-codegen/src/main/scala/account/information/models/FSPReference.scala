@@ -18,28 +18,27 @@ case class FSPReference(
   @named("FSPId") fSPId: String,
   /* FSP's registered name */
   @named("FSPName") fSPName: String,
-  @named("FSPType") fSPType: FSPReferenceEnums.FSPType
+  @named("FSPType") fSPType: FSPReference.FSPType
 )
 
-object FSPReferenceEnums:
+object FSPReference:
   enum FSPType:
     case `BANK`
     case `MNO`
     case `SACCO`
     case `MFI`
+    case `unknown_default_open_api`
 
   object FSPType:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given fSPTypeCodec: JsonValueCodec[FSPType] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "BANK" => "BANK"
-            case "MNO" => "MNO"
-            case "SACCO" => "SACCO"
-            case "MFI" => "MFI"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end FSPReferenceEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given fSPTypeCodec: JsonValueCodec[FSPType] = _root_.account.information.EnumCodec.withUnknownCase(
+      FSPType.values,
+      FSPType.`unknown_default_open_api`,
+      "BANK",
+      "MNO",
+      "SACCO",
+      "MFI",
+      "unknown_default_open_api",
+    )
+end FSPReference

@@ -24,31 +24,30 @@ case class MerchantSummary(
   @named("MerchantCategoryCode") merchantCategoryCode: Option[String] = scala.None,
   @named("DailyPaymentVolume") dailyPaymentVolume: Option[Int] = scala.None,
   @named("DailyPaymentValue") dailyPaymentValue: Option[Amount] = scala.None,
-  @named("SettlementFrequency") settlementFrequency: Option[MerchantSummaryEnums.SettlementFrequency] = scala.None,
+  @named("SettlementFrequency") settlementFrequency: Option[MerchantSummary.SettlementFrequency] = scala.None,
   @named("LastSettlementDate") lastSettlementDate: Option[OffsetDateTime] = scala.None,
   @named("LastSettlementAmount") lastSettlementAmount: Option[Amount] = scala.None,
   @named("ActiveSince") activeSince: Option[OffsetDateTime] = scala.None
 )
 
-object MerchantSummaryEnums:
+object MerchantSummary:
   enum SettlementFrequency:
     case `DAILY`
     case `WEEKLY`
     case `MONTHLY`
     case `ON_DEMAND`
+    case `unknown_default_open_api`
 
   object SettlementFrequency:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given settlementFrequencyCodec: JsonValueCodec[SettlementFrequency] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "DAILY" => "DAILY"
-            case "WEEKLY" => "WEEKLY"
-            case "MONTHLY" => "MONTHLY"
-            case "ON_DEMAND" => "ON_DEMAND"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end MerchantSummaryEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given settlementFrequencyCodec: JsonValueCodec[SettlementFrequency] = _root_.account.information.EnumCodec.withUnknownCase(
+      SettlementFrequency.values,
+      SettlementFrequency.`unknown_default_open_api`,
+      "DAILY",
+      "WEEKLY",
+      "MONTHLY",
+      "ON_DEMAND",
+      "unknown_default_open_api",
+    )
+end MerchantSummary

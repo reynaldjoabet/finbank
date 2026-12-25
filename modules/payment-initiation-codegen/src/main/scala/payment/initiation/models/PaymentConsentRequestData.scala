@@ -34,5 +34,5 @@ case class PaymentConsentRequestData(
   @named("RecurrenceDetails") recurrenceDetails: Option[RecurrenceDetails] = scala.None
 )
 
-object PaymentConsentRequestDataEnums:
-end PaymentConsentRequestDataEnums
+object PaymentConsentRequestData:
+end PaymentConsentRequestData

@@ -16,13 +16,10 @@ import payment.initiation.models.ScheduledPaymentListResponse
 import payment.initiation.models.ScheduledPaymentResponse
 import java.util.UUID
 import payment.initiation.JsonSupport.{*, given}
-import payment.initiation.FormSerializable
-import payment.initiation.FormStyleFormat
-import payment.initiation.HeaderSerializable
+import payment.initiation.ParamEncoding
+import payment.initiation.ParamSerializer
 import payment.initiation.ApiKeyLocation
-import payment.initiation.PathStyleFormat
-import payment.initiation.PathSerializable
-import payment.initiation.CookieSerializable
+import payment.initiation.ParamStyle
 import payment.initiation.Helpers.*
 import sttp.client4.jsoniter.*
 import sttp.client4.*
@@ -70,15 +67,14 @@ case class ScheduledPayments[Auth <: payment.initiation.Authorization] private (
    * @param xUofsConsentId Consent artefact ID authorising this request
    */
   def cancelScheduledPayment(scheduledPaymentId: String, xFapiInteractionId: UUID, xUofsConsentId: String)(using Auth <:< payment.initiation.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], Unit]] =
-    val scheduledPaymentIdPathParam = PathSerializable.serialize("scheduledPaymentId", scheduledPaymentId, PathStyleFormat.SIMPLE, false)
+    val scheduledPaymentIdPathParam = ParamEncoding.path("scheduledPaymentId", scheduledPaymentId, ParamStyle.SIMPLE, false)
     val requestURL =
-      uri"$baseUrl/scheduled-payments/${scheduledPaymentIdPathParam}"
+      ParamEncoding.url(baseUrl, "scheduled-payments", scheduledPaymentIdPathParam)
 
     basicRequest
       .method(Method.DELETE, requestURL)
-      .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
-      .headers(HeaderSerializable.serialize("x-uofs-consent-id", xUofsConsentId, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-uofs-consent-id", xUofsConsentId, false))
       .auth(authConfig)
       .response(asString.mapWithMetadata(ResponseAs.deserializeRightWithError(_ => Right(()))))
 
@@ -102,15 +98,14 @@ case class ScheduledPayments[Auth <: payment.initiation.Authorization] private (
    * @param xUofsConsentId Consent artefact ID authorising this request
    */
   def getScheduledPayment(scheduledPaymentId: String, xFapiInteractionId: UUID, xUofsConsentId: String)(using Auth <:< payment.initiation.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], ScheduledPaymentResponse]] =
-    val scheduledPaymentIdPathParam = PathSerializable.serialize("scheduledPaymentId", scheduledPaymentId, PathStyleFormat.SIMPLE, false)
+    val scheduledPaymentIdPathParam = ParamEncoding.path("scheduledPaymentId", scheduledPaymentId, ParamStyle.SIMPLE, false)
     val requestURL =
-      uri"$baseUrl/scheduled-payments/${scheduledPaymentIdPathParam}"
+      ParamEncoding.url(baseUrl, "scheduled-payments", scheduledPaymentIdPathParam)
 
     basicRequest
       .method(Method.GET, requestURL)
-      .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
-      .headers(HeaderSerializable.serialize("x-uofs-consent-id", xUofsConsentId, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-uofs-consent-id", xUofsConsentId, false))
       .auth(authConfig)
       .response(asJson[ScheduledPaymentResponse])
 
@@ -136,15 +131,14 @@ case class ScheduledPayments[Auth <: payment.initiation.Authorization] private (
    */
   def getScheduledPayments(xUofsConsentId: String, xFapiInteractionId: UUID, cursor: Option[String] = scala.None, pageSize: Option[Int] = scala.None)(using Auth <:< payment.initiation.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], ScheduledPaymentListResponse]] =
     val requestURL =
-      uri"$baseUrl/scheduled-payments"
-        .addParams(FormSerializable.serialize("cursor", cursor, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("pageSize", pageSize, FormStyleFormat.FORM, true)*)
+      ParamEncoding.url(baseUrl, "scheduled-payments")
+        .addQuerySegments(ParamEncoding.query("cursor", cursor, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("pageSize", pageSize, ParamStyle.FORM, true))
 
     basicRequest
       .method(Method.GET, requestURL)
-      .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-uofs-consent-id", xUofsConsentId, false))
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-uofs-consent-id", xUofsConsentId, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
       .auth(authConfig)
       .response(asJson[ScheduledPaymentListResponse])
 

@@ -19,13 +19,10 @@ import account.information.models.TransactionType.*
 import account.information.models.TransactionType
 import java.util.UUID
 import account.information.JsonSupport.{*, given}
-import account.information.FormSerializable
-import account.information.FormStyleFormat
-import account.information.HeaderSerializable
+import account.information.ParamEncoding
+import account.information.ParamSerializer
 import account.information.ApiKeyLocation
-import account.information.PathStyleFormat
-import account.information.PathSerializable
-import account.information.CookieSerializable
+import account.information.ParamStyle
 import account.information.Helpers.*
 import sttp.client4.jsoniter.*
 import sttp.client4.*
@@ -89,26 +86,25 @@ case class Transactions[Auth <: account.information.Authorization] private (base
    * @param cursor Opaque pagination cursor from a previous response
    * @param pageSize Number of items per page
    */
-  def getAccountTransactions(accountId: String, xUofsConsentId: String, xFapiInteractionId: UUID, xFapiAuthDate: Option[OffsetDateTime] = scala.None, xFapiCustomerIpAddress: Option[String] = scala.None, fromBookingDate: Option[LocalDate] = scala.None, toBookingDate: Option[LocalDate] = scala.None, transactionType: Option[TransactionType] = scala.None, creditDebitIndicator: Option[String] = scala.None, minAmount: Option[String] = scala.None, maxAmount: Option[String] = scala.None, cursor: Option[String] = scala.None, pageSize: Option[Int] = scala.None)(using Auth <:< account.information.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], TransactionListResponse]] =
-    val accountIdPathParam = PathSerializable.serialize("accountId", accountId, PathStyleFormat.SIMPLE, false)
+  def getAccountTransactions(accountId: String, xUofsConsentId: String, xFapiInteractionId: UUID, xFapiAuthDate: Option[OffsetDateTime] = scala.None, xFapiCustomerIpAddress: Option[String] = scala.None, fromBookingDate: Option[LocalDate] = scala.None, toBookingDate: Option[LocalDate] = scala.None, transactionType: Option[TransactionType] = scala.None, creditDebitIndicator: Option[GetAccountTransactionsEnums.CreditDebitIndicator] = scala.None, minAmount: Option[String] = scala.None, maxAmount: Option[String] = scala.None, cursor: Option[String] = scala.None, pageSize: Option[Int] = scala.None)(using Auth <:< account.information.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], TransactionListResponse]] =
+    val accountIdPathParam = ParamEncoding.path("accountId", accountId, ParamStyle.SIMPLE, false)
     val requestURL =
-      uri"$baseUrl/accounts/${accountIdPathParam}/transactions"
-        .addParams(FormSerializable.serialize("fromBookingDate", fromBookingDate, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("toBookingDate", toBookingDate, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("transactionType", transactionType, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("creditDebitIndicator", creditDebitIndicator, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("minAmount", minAmount, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("maxAmount", maxAmount, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("cursor", cursor, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("pageSize", pageSize, FormStyleFormat.FORM, true)*)
+      ParamEncoding.url(baseUrl, "accounts", accountIdPathParam, "transactions")
+        .addQuerySegments(ParamEncoding.query("fromBookingDate", fromBookingDate, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("toBookingDate", toBookingDate, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("transactionType", transactionType, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("creditDebitIndicator", creditDebitIndicator, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("minAmount", minAmount, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("maxAmount", maxAmount, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("cursor", cursor, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("pageSize", pageSize, ParamStyle.FORM, true))
 
     basicRequest
       .method(Method.GET, requestURL)
-      .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-uofs-consent-id", xUofsConsentId, false))
-      .headers(HeaderSerializable.serialize("x-fapi-auth-date", xFapiAuthDate, false))
-      .headers(HeaderSerializable.serialize("x-fapi-customer-ip-address", xFapiCustomerIpAddress, false))
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-uofs-consent-id", xUofsConsentId, false))
+      .headers(ParamEncoding.header("x-fapi-auth-date", xFapiAuthDate, false))
+      .headers(ParamEncoding.header("x-fapi-customer-ip-address", xFapiCustomerIpAddress, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
       .auth(authConfig)
       .response(asJson[TransactionListResponse])
 
@@ -140,26 +136,55 @@ case class Transactions[Auth <: account.information.Authorization] private (base
    * @param cursor Opaque pagination cursor from a previous response
    * @param pageSize Number of items per page
    */
-  def getBulkTransactions(xUofsConsentId: String, xFapiInteractionId: UUID, xFapiAuthDate: Option[OffsetDateTime] = scala.None, xFapiCustomerIpAddress: Option[String] = scala.None, fromBookingDate: Option[LocalDate] = scala.None, toBookingDate: Option[LocalDate] = scala.None, transactionType: Option[TransactionType] = scala.None, creditDebitIndicator: Option[String] = scala.None, minAmount: Option[String] = scala.None, maxAmount: Option[String] = scala.None, cursor: Option[String] = scala.None, pageSize: Option[Int] = scala.None)(using Auth <:< account.information.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], TransactionListResponse]] =
+  def getBulkTransactions(xUofsConsentId: String, xFapiInteractionId: UUID, xFapiAuthDate: Option[OffsetDateTime] = scala.None, xFapiCustomerIpAddress: Option[String] = scala.None, fromBookingDate: Option[LocalDate] = scala.None, toBookingDate: Option[LocalDate] = scala.None, transactionType: Option[TransactionType] = scala.None, creditDebitIndicator: Option[GetBulkTransactionsEnums.CreditDebitIndicator] = scala.None, minAmount: Option[String] = scala.None, maxAmount: Option[String] = scala.None, cursor: Option[String] = scala.None, pageSize: Option[Int] = scala.None)(using Auth <:< account.information.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], TransactionListResponse]] =
     val requestURL =
-      uri"$baseUrl/transactions"
-        .addParams(FormSerializable.serialize("fromBookingDate", fromBookingDate, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("toBookingDate", toBookingDate, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("transactionType", transactionType, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("creditDebitIndicator", creditDebitIndicator, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("minAmount", minAmount, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("maxAmount", maxAmount, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("cursor", cursor, FormStyleFormat.FORM, true)*)
-        .addParams(FormSerializable.serialize("pageSize", pageSize, FormStyleFormat.FORM, true)*)
+      ParamEncoding.url(baseUrl, "transactions")
+        .addQuerySegments(ParamEncoding.query("fromBookingDate", fromBookingDate, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("toBookingDate", toBookingDate, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("transactionType", transactionType, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("creditDebitIndicator", creditDebitIndicator, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("minAmount", minAmount, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("maxAmount", maxAmount, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("cursor", cursor, ParamStyle.FORM, true))
+        .addQuerySegments(ParamEncoding.query("pageSize", pageSize, ParamStyle.FORM, true))
 
     basicRequest
       .method(Method.GET, requestURL)
-      .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-uofs-consent-id", xUofsConsentId, false))
-      .headers(HeaderSerializable.serialize("x-fapi-auth-date", xFapiAuthDate, false))
-      .headers(HeaderSerializable.serialize("x-fapi-customer-ip-address", xFapiCustomerIpAddress, false))
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-uofs-consent-id", xUofsConsentId, false))
+      .headers(ParamEncoding.header("x-fapi-auth-date", xFapiAuthDate, false))
+      .headers(ParamEncoding.header("x-fapi-customer-ip-address", xFapiCustomerIpAddress, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
       .auth(authConfig)
       .response(asJson[TransactionListResponse])
 
 end Transactions
+
+/** Inline enum parameters of getAccountTransactions. */
+object GetAccountTransactionsEnums:
+  enum CreditDebitIndicator:
+    case `CREDIT`
+    case `DEBIT`
+
+  object CreditDebitIndicator:
+    import com.github.plokhotnyuk.jsoniter_scala.core.*
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given creditDebitIndicatorCodec: JsonValueCodec[CreditDebitIndicator] = _root_.account.information.EnumCodec(
+      CreditDebitIndicator.values,
+      "CREDIT",
+      "DEBIT",
+    )
+
+/** Inline enum parameters of getBulkTransactions. */
+object GetBulkTransactionsEnums:
+  enum CreditDebitIndicator:
+    case `CREDIT`
+    case `DEBIT`
+
+  object CreditDebitIndicator:
+    import com.github.plokhotnyuk.jsoniter_scala.core.*
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given creditDebitIndicatorCodec: JsonValueCodec[CreditDebitIndicator] = _root_.account.information.EnumCodec(
+      CreditDebitIndicator.values,
+      "CREDIT",
+      "DEBIT",
+    )

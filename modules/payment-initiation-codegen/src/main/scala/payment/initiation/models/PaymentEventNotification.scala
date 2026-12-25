@@ -16,16 +16,16 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.named
 
 case class PaymentEventNotification(
   @named("notificationId") notificationId: String,
-  @named("eventType") eventType: PaymentEventNotificationEnums.EventType,
+  @named("eventType") eventType: PaymentEventNotification.EventType,
   @named("eventDateTime") eventDateTime: OffsetDateTime,
   @named("consentId") consentId: String,
-  @named("resourceType") resourceType: PaymentEventNotificationEnums.ResourceType,
+  @named("resourceType") resourceType: PaymentEventNotification.ResourceType,
   @named("resourceId") resourceId: String,
   @named("data") data: Option[PaymentEventNotificationData] = scala.None,
   @named("links") links: Option[PaymentEventNotificationLinks] = scala.None
 )
 
-object PaymentEventNotificationEnums:
+object PaymentEventNotification:
   enum EventType:
     case `PaymentStatusChanged`
     case `PaymentAcceptedSettlementCompleted`
@@ -34,40 +34,38 @@ object PaymentEventNotificationEnums:
     case `BulkPaymentCompleted`
     case `ScheduledPaymentExecuted`
     case `ScheduledPaymentFailed`
+    case `unknown_default_open_api`
 
   object EventType:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given eventTypeCodec: JsonValueCodec[EventType] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "PaymentStatusChanged" => "PaymentStatusChanged"
-            case "PaymentAcceptedSettlementCompleted" => "PaymentAcceptedSettlementCompleted"
-            case "PaymentAcceptedCreditSettlementCompleted" => "PaymentAcceptedCreditSettlementCompleted"
-            case "PaymentRejected" => "PaymentRejected"
-            case "BulkPaymentCompleted" => "BulkPaymentCompleted"
-            case "ScheduledPaymentExecuted" => "ScheduledPaymentExecuted"
-            case "ScheduledPaymentFailed" => "ScheduledPaymentFailed"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given eventTypeCodec: JsonValueCodec[EventType] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+      EventType.values,
+      EventType.`unknown_default_open_api`,
+      "PaymentStatusChanged",
+      "PaymentAcceptedSettlementCompleted",
+      "PaymentAcceptedCreditSettlementCompleted",
+      "PaymentRejected",
+      "BulkPaymentCompleted",
+      "ScheduledPaymentExecuted",
+      "ScheduledPaymentFailed",
+      "unknown_default_open_api",
+    )
   enum ResourceType:
     case `payment`
     case `bulk-payment`
     case `scheduled-payment`
+    case `unknown_default_open_api`
 
   object ResourceType:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given resourceTypeCodec: JsonValueCodec[ResourceType] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "payment" => "payment"
-            case "bulk-payment" => "bulk-payment"
-            case "scheduled-payment" => "scheduled-payment"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end PaymentEventNotificationEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given resourceTypeCodec: JsonValueCodec[ResourceType] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+      ResourceType.values,
+      ResourceType.`unknown_default_open_api`,
+      "payment",
+      "bulk-payment",
+      "scheduled-payment",
+      "unknown_default_open_api",
+    )
+end PaymentEventNotification

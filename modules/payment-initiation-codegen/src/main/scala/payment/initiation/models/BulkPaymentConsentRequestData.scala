@@ -14,7 +14,7 @@ package payment.initiation.models
 import com.github.plokhotnyuk.jsoniter_scala.macros.named
 
 case class BulkPaymentConsentRequestData(
-  @named("PaymentType") paymentType: BulkPaymentConsentRequestDataEnums.PaymentType,
+  @named("PaymentType") paymentType: BulkPaymentConsentRequestData.PaymentType,
   @named("DebtorAccount") debtorAccount: AccountReference,
   @named("TotalAmount") totalAmount: Amount,
   @named("NumberOfPayments") numberOfPayments: Int,
@@ -23,19 +23,18 @@ case class BulkPaymentConsentRequestData(
   @named("Payments") payments: Seq[BulkPaymentItem]
 )
 
-object BulkPaymentConsentRequestDataEnums:
+object BulkPaymentConsentRequestData:
   enum PaymentType:
     case `BULK_DISBURSEMENT`
+    case `unknown_default_open_api`
 
   object PaymentType:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given paymentTypeCodec: JsonValueCodec[PaymentType] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "BULK_DISBURSEMENT" => "BULK_DISBURSEMENT"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end BulkPaymentConsentRequestDataEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given paymentTypeCodec: JsonValueCodec[PaymentType] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+      PaymentType.values,
+      PaymentType.`unknown_default_open_api`,
+      "BULK_DISBURSEMENT",
+      "unknown_default_open_api",
+    )
+end BulkPaymentConsentRequestData

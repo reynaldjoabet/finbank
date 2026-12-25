@@ -15,42 +15,40 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.named
 
 case class WalletInfoVirtualCard(
   @named("Available") available: Option[Boolean] = scala.None,
-  @named("CardType") cardType: Option[WalletInfoVirtualCardEnums.CardType] = scala.None,
-  @named("Status") status: Option[WalletInfoVirtualCardEnums.Status] = scala.None,
+  @named("CardType") cardType: Option[WalletInfoVirtualCard.CardType] = scala.None,
+  @named("Status") status: Option[WalletInfoVirtualCard.Status] = scala.None,
   @named("LastFourDigits") lastFourDigits: Option[String] = scala.None
 )
 
-object WalletInfoVirtualCardEnums:
+object WalletInfoVirtualCard:
   enum CardType:
     case `PREPAID`
+    case `unknown_default_open_api`
 
   object CardType:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given cardTypeCodec: JsonValueCodec[CardType] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "PREPAID" => "PREPAID"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given cardTypeCodec: JsonValueCodec[CardType] = _root_.account.information.EnumCodec.withUnknownCase(
+      CardType.values,
+      CardType.`unknown_default_open_api`,
+      "PREPAID",
+      "unknown_default_open_api",
+    )
   enum Status:
     case `ACTIVE`
     case `INACTIVE`
     case `BLOCKED`
+    case `unknown_default_open_api`
 
   object Status:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given statusCodec: JsonValueCodec[Status] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "ACTIVE" => "ACTIVE"
-            case "INACTIVE" => "INACTIVE"
-            case "BLOCKED" => "BLOCKED"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end WalletInfoVirtualCardEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given statusCodec: JsonValueCodec[Status] = _root_.account.information.EnumCodec.withUnknownCase(
+      Status.values,
+      Status.`unknown_default_open_api`,
+      "ACTIVE",
+      "INACTIVE",
+      "BLOCKED",
+      "unknown_default_open_api",
+    )
+end WalletInfoVirtualCard

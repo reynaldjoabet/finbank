@@ -22,5 +22,5 @@ case class AccountIdentifier(
   @named("Name") name: Option[String] = scala.None
 )
 
-object AccountIdentifierEnums:
-end AccountIdentifierEnums
+object AccountIdentifier:
+end AccountIdentifier

@@ -20,5 +20,5 @@ case class StatusReason(
   @named("Description") description: String
 )
 
-object StatusReasonEnums:
-end StatusReasonEnums
+object StatusReason:
+end StatusReason

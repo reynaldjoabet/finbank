@@ -17,18 +17,17 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.named
 enum CreditDebitIndicator:
   case `CREDIT`
   case `DEBIT`
+  case `unknown_default_open_api`
 
 object CreditDebitIndicator:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given creditDebitIndicatorCodec: JsonValueCodec[CreditDebitIndicator] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "CREDIT" => "CREDIT"
-          case "DEBIT" => "DEBIT"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given creditDebitIndicatorCodec: JsonValueCodec[CreditDebitIndicator] = _root_.account.information.EnumCodec.withUnknownCase(
+    CreditDebitIndicator.values,
+    CreditDebitIndicator.`unknown_default_open_api`,
+    "CREDIT",
+    "DEBIT",
+    "unknown_default_open_api",
+  )
 end CreditDebitIndicator
 

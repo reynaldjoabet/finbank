@@ -23,24 +23,23 @@ enum AccountType:
   case `MFI_SAVINGS`
   case `LOAN_ACCOUNT`
   case `VIRTUAL_CARD`
+  case `unknown_default_open_api`
 
 object AccountType:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given accountTypeCodec: JsonValueCodec[AccountType] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "CURRENT_ACCOUNT" => "CURRENT_ACCOUNT"
-          case "SAVINGS_ACCOUNT" => "SAVINGS_ACCOUNT"
-          case "MOBILE_WALLET" => "MOBILE_WALLET"
-          case "SACCO_SAVINGS" => "SACCO_SAVINGS"
-          case "SACCO_SHARES" => "SACCO_SHARES"
-          case "MFI_SAVINGS" => "MFI_SAVINGS"
-          case "LOAN_ACCOUNT" => "LOAN_ACCOUNT"
-          case "VIRTUAL_CARD" => "VIRTUAL_CARD"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given accountTypeCodec: JsonValueCodec[AccountType] = _root_.account.information.EnumCodec.withUnknownCase(
+    AccountType.values,
+    AccountType.`unknown_default_open_api`,
+    "CURRENT_ACCOUNT",
+    "SAVINGS_ACCOUNT",
+    "MOBILE_WALLET",
+    "SACCO_SAVINGS",
+    "SACCO_SHARES",
+    "MFI_SAVINGS",
+    "LOAN_ACCOUNT",
+    "VIRTUAL_CARD",
+    "unknown_default_open_api",
+  )
 end AccountType
 

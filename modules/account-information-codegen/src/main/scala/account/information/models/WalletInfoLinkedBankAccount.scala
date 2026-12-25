@@ -20,5 +20,5 @@ case class WalletInfoLinkedBankAccount(
   @named("IdentificationType") identificationType: Option[IdentificationType] = scala.None
 )
 
-object WalletInfoLinkedBankAccountEnums:
-end WalletInfoLinkedBankAccountEnums
+object WalletInfoLinkedBankAccount:
+end WalletInfoLinkedBankAccount

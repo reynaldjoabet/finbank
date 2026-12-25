@@ -23,5 +23,5 @@ case class RecurrenceDetails(
   @named("RecurringAmount") recurringAmount: Option[Amount] = scala.None
 )
 
-object RecurrenceDetailsEnums:
-end RecurrenceDetailsEnums
+object RecurrenceDetails:
+end RecurrenceDetails

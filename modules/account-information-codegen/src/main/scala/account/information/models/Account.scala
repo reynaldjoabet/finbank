@@ -39,5 +39,5 @@ case class Account(
   @named("ShareCapital") shareCapital: Option[ShareCapital] = scala.None
 )
 
-object AccountEnums:
-end AccountEnums
+object Account:
+end Account

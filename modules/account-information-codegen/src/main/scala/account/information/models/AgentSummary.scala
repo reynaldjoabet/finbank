@@ -19,7 +19,7 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.named
    */
 case class AgentSummary(
   @named("AgentId") agentId: Option[String] = scala.None,
-  @named("AgentTier") agentTier: Option[AgentSummaryEnums.AgentTier] = scala.None,
+  @named("AgentTier") agentTier: Option[AgentSummary.AgentTier] = scala.None,
   @named("FloatBalance") floatBalance: Option[Amount] = scala.None,
   @named("DailyTransactionVolume") dailyTransactionVolume: Option[Int] = scala.None,
   @named("DailyTransactionValue") dailyTransactionValue: Option[Amount] = scala.None,
@@ -29,23 +29,22 @@ case class AgentSummary(
   @named("Territory") territory: Option[String] = scala.None
 )
 
-object AgentSummaryEnums:
+object AgentSummary:
   enum AgentTier:
     case `STANDARD`
     case `SUPER_AGENT`
     case `MASTER_AGENT`
+    case `unknown_default_open_api`
 
   object AgentTier:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given agentTierCodec: JsonValueCodec[AgentTier] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "STANDARD" => "STANDARD"
-            case "SUPER_AGENT" => "SUPER_AGENT"
-            case "MASTER_AGENT" => "MASTER_AGENT"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end AgentSummaryEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given agentTierCodec: JsonValueCodec[AgentTier] = _root_.account.information.EnumCodec.withUnknownCase(
+      AgentTier.values,
+      AgentTier.`unknown_default_open_api`,
+      "STANDARD",
+      "SUPER_AGENT",
+      "MASTER_AGENT",
+      "unknown_default_open_api",
+    )
+end AgentSummary

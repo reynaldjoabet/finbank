@@ -18,19 +18,18 @@ enum ChargeBearer:
   case `DEBTOR`
   case `CREDITOR`
   case `SHARED`
+  case `unknown_default_open_api`
 
 object ChargeBearer:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given chargeBearerCodec: JsonValueCodec[ChargeBearer] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "DEBTOR" => "DEBTOR"
-          case "CREDITOR" => "CREDITOR"
-          case "SHARED" => "SHARED"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given chargeBearerCodec: JsonValueCodec[ChargeBearer] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+    ChargeBearer.values,
+    ChargeBearer.`unknown_default_open_api`,
+    "DEBTOR",
+    "CREDITOR",
+    "SHARED",
+    "unknown_default_open_api",
+  )
 end ChargeBearer
 

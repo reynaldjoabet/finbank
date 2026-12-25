@@ -16,13 +16,10 @@ import payment.initiation.models.ConfirmationOfFundsResponse
 import payment.initiation.models.ErrorResponse
 import java.util.UUID
 import payment.initiation.JsonSupport.{*, given}
-import payment.initiation.FormSerializable
-import payment.initiation.FormStyleFormat
-import payment.initiation.HeaderSerializable
+import payment.initiation.ParamEncoding
+import payment.initiation.ParamSerializer
 import payment.initiation.ApiKeyLocation
-import payment.initiation.PathStyleFormat
-import payment.initiation.PathSerializable
-import payment.initiation.CookieSerializable
+import payment.initiation.ParamStyle
 import payment.initiation.Helpers.*
 import sttp.client4.jsoniter.*
 import sttp.client4.*
@@ -74,13 +71,13 @@ case class ConfirmationOfFunds[Auth <: payment.initiation.Authorization] private
    */
   def confirmFunds(xFapiInteractionId: UUID, xUofsConsentId: String, confirmationOfFundsRequest: ConfirmationOfFundsRequest)(using Auth <:< payment.initiation.Authorization.BearerToken): sttp.client4.Request[Either[ResponseException[String], ConfirmationOfFundsResponse]] =
     val requestURL =
-      uri"$baseUrl/confirmation-of-funds"
+      ParamEncoding.url(baseUrl, "confirmation-of-funds")
 
     basicRequest
       .method(Method.POST, requestURL)
       .contentType("application/json")
-      .headers(HeaderSerializable.serialize("x-fapi-interaction-id", xFapiInteractionId, false))
-      .headers(HeaderSerializable.serialize("x-uofs-consent-id", xUofsConsentId, false))
+      .headers(ParamEncoding.header("x-fapi-interaction-id", xFapiInteractionId, false))
+      .headers(ParamEncoding.header("x-uofs-consent-id", xUofsConsentId, false))
       .auth(authConfig)
       .body(asJson(confirmationOfFundsRequest))
       .response(asJson[ConfirmationOfFundsResponse])

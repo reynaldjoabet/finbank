@@ -18,7 +18,7 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.named
 case class StandingOrder(
   @named("StandingOrderId") standingOrderId: String,
   @named("AccountId") accountId: String,
-  @named("Status") status: StandingOrderEnums.Status,
+  @named("Status") status: StandingOrder.Status,
   @named("Frequency") frequency: StandingOrderFrequency,
   @named("FirstPaymentDateTime") firstPaymentDateTime: OffsetDateTime,
   @named("FirstPaymentAmount") firstPaymentAmount: Amount,
@@ -30,21 +30,20 @@ case class StandingOrder(
   @named("FinalPaymentAmount") finalPaymentAmount: Option[Amount] = scala.None
 )
 
-object StandingOrderEnums:
+object StandingOrder:
   enum Status:
     case `ACTIVE`
     case `INACTIVE`
+    case `unknown_default_open_api`
 
   object Status:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given statusCodec: JsonValueCodec[Status] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "ACTIVE" => "ACTIVE"
-            case "INACTIVE" => "INACTIVE"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end StandingOrderEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given statusCodec: JsonValueCodec[Status] = _root_.account.information.EnumCodec.withUnknownCase(
+      Status.values,
+      Status.`unknown_default_open_api`,
+      "ACTIVE",
+      "INACTIVE",
+      "unknown_default_open_api",
+    )
+end StandingOrder

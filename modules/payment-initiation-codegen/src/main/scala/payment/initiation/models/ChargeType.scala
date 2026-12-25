@@ -20,21 +20,20 @@ enum ChargeType:
   case `CURRENCY_CONVERSION_FEE`
   case `AGENT_FEE`
   case `TAX`
+  case `unknown_default_open_api`
 
 object ChargeType:
-  import com.github.plokhotnyuk.jsoniter_scala.macros.*
   import com.github.plokhotnyuk.jsoniter_scala.core.*
-  given chargeTypeCodec: JsonValueCodec[ChargeType] = JsonCodecMaker.make {
-    CodecMakerConfig
-      .withAdtLeafClassNameMapper { x =>
-        JsonCodecMaker.simpleClassName(x) match
-          case "TRANSFER_FEE" => "TRANSFER_FEE"
-          case "NETWORK_FEE" => "NETWORK_FEE"
-          case "CURRENCY_CONVERSION_FEE" => "CURRENCY_CONVERSION_FEE"
-          case "AGENT_FEE" => "AGENT_FEE"
-          case "TAX" => "TAX"
-      }
-      .withDiscriminatorFieldName(scala.None)
-  }
+  /** Reads and writes the wire value, given in the order of the cases. */
+  given chargeTypeCodec: JsonValueCodec[ChargeType] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+    ChargeType.values,
+    ChargeType.`unknown_default_open_api`,
+    "TRANSFER_FEE",
+    "NETWORK_FEE",
+    "CURRENCY_CONVERSION_FEE",
+    "AGENT_FEE",
+    "TAX",
+    "unknown_default_open_api",
+  )
 end ChargeType
 

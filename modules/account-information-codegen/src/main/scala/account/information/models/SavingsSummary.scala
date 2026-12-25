@@ -18,7 +18,7 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.named
    * SACCO/MFI savings details. Included when SAVINGS_SUMMARY consent category is authorised.
    */
 case class SavingsSummary(
-  @named("ContributionFrequency") contributionFrequency: Option[SavingsSummaryEnums.ContributionFrequency] = scala.None,
+  @named("ContributionFrequency") contributionFrequency: Option[SavingsSummary.ContributionFrequency] = scala.None,
   @named("LastContributionDate") lastContributionDate: Option[OffsetDateTime] = scala.None,
   @named("LastContributionAmount") lastContributionAmount: Option[Amount] = scala.None,
   @named("TotalContributions") totalContributions: Option[Amount] = scala.None,
@@ -29,25 +29,24 @@ case class SavingsSummary(
   @named("WithdrawalRestrictions") withdrawalRestrictions: Option[String] = scala.None
 )
 
-object SavingsSummaryEnums:
+object SavingsSummary:
   enum ContributionFrequency:
     case `WEEKLY`
     case `FORTNIGHTLY`
     case `MONTHLY`
     case `QUARTERLY`
+    case `unknown_default_open_api`
 
   object ContributionFrequency:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-    given contributionFrequencyCodec: JsonValueCodec[ContributionFrequency] = JsonCodecMaker.make {
-      CodecMakerConfig
-        .withAdtLeafClassNameMapper { x =>
-          JsonCodecMaker.simpleClassName(x) match
-            case "WEEKLY" => "WEEKLY"
-            case "FORTNIGHTLY" => "FORTNIGHTLY"
-            case "MONTHLY" => "MONTHLY"
-            case "QUARTERLY" => "QUARTERLY"
-        }
-        .withDiscriminatorFieldName(scala.None)
-    }
-end SavingsSummaryEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given contributionFrequencyCodec: JsonValueCodec[ContributionFrequency] = _root_.account.information.EnumCodec.withUnknownCase(
+      ContributionFrequency.values,
+      ContributionFrequency.`unknown_default_open_api`,
+      "WEEKLY",
+      "FORTNIGHTLY",
+      "MONTHLY",
+      "QUARTERLY",
+      "unknown_default_open_api",
+    )
+end SavingsSummary

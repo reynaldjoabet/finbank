@@ -19,7 +19,7 @@ case class Biller(
   @named("BillerName") billerName: String,
   @named("BillerCategory") billerCategory: BillerCategory,
   @named("BillerCode") billerCode: String,
-  @named("SupportedPaymentMethods") supportedPaymentMethods: Seq[BillerEnums.SupportedPaymentMethods],
+  @named("SupportedPaymentMethods") supportedPaymentMethods: Seq[Biller.SupportedPaymentMethods],
   /* Regex pattern for validating customer account numbers */
   @named("AccountNumberFormat") accountNumberFormat: Option[String] = scala.None,
   /* Human-readable label for the account number field (e.g., \"Meter Number\") */
@@ -28,12 +28,20 @@ case class Biller(
   @named("MaximumAmount") maximumAmount: Option[Amount] = scala.None
 )
 
-object BillerEnums:
+object Biller:
   enum SupportedPaymentMethods:
     case `BANK_TRANSFER`
     case `MOBILE_WALLET`
+    case `unknown_default_open_api`
 
   object SupportedPaymentMethods:
-    import com.github.plokhotnyuk.jsoniter_scala.macros.*
     import com.github.plokhotnyuk.jsoniter_scala.core.*
-end BillerEnums
+    /** Reads and writes the wire value, given in the order of the cases. */
+    given supportedPaymentMethodsCodec: JsonValueCodec[SupportedPaymentMethods] = _root_.payment.initiation.EnumCodec.withUnknownCase(
+      SupportedPaymentMethods.values,
+      SupportedPaymentMethods.`unknown_default_open_api`,
+      "BANK_TRANSFER",
+      "MOBILE_WALLET",
+      "unknown_default_open_api",
+    )
+end Biller

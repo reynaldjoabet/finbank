@@ -25,5 +25,5 @@ case class Balance(
   @named("DateTime") dateTime: OffsetDateTime
 )
 
-object BalanceEnums:
-end BalanceEnums
+object Balance:
+end Balance

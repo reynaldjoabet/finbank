@@ -20,5 +20,5 @@ case class PaymentEventNotificationData(
   @named("statusUpdateDateTime") statusUpdateDateTime: Option[OffsetDateTime] = scala.None
 )
 
-object PaymentEventNotificationDataEnums:
-end PaymentEventNotificationDataEnums
+object PaymentEventNotificationData:
+end PaymentEventNotificationData
